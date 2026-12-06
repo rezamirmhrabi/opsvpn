@@ -1,0 +1,68 @@
+name: OpsVPN
+options:
+  bundleIdPrefix: com.opsvpn
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  WireGuardKit:
+    url: https://github.com/WireGuard/wireguard-apple
+    from: "1.0.16"
+targets:
+  OpsVPN:
+    type: application
+    platform: iOS
+    sources:
+      - path: OpsVPN
+    entitlements:
+      path: OpsVPN/OpsVPN.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client
+        INFOPLIST_FILE: OpsVPN/Info.plist
+        SWIFT_VERSION: "5.10"
+    dependencies:
+      - target: WireGuardTunnelExtension
+      - target: OpenVPNTunnelExtension
+      - target: OpenConnectTunnelExtension
+
+  WireGuardTunnelExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/WireGuardTunnelExtension
+    entitlements:
+      path: Extensions/WireGuardTunnelExtension/WireGuardTunnelExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client.wireguard
+        INFOPLIST_FILE: Extensions/WireGuardTunnelExtension/Info.plist
+        SWIFT_VERSION: "5.10"
+    dependencies:
+      - package: WireGuardKit
+        product: WireGuardKit
+
+  OpenVPNTunnelExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/OpenVPNTunnelExtension
+    entitlements:
+      path: Extensions/OpenVPNTunnelExtension/OpenVPNTunnelExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client.openvpn
+        INFOPLIST_FILE: Extensions/OpenVPNTunnelExtension/Info.plist
+        SWIFT_VERSION: "5.10"
+
+  OpenConnectTunnelExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/OpenConnectTunnelExtension
+    entitlements:
+      path: Extensions/OpenConnectTunnelExtension/OpenConnectTunnelExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client.openconnect
+        INFOPLIST_FILE: Extensions/OpenConnectTunnelExtension/Info.plist
+        SWIFT_VERSION: "5.10"

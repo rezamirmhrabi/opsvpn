@@ -1,0 +1,3 @@
+-keepclassmembers class com.opsvpn.android.core.network.** { *; }
+-dontwarn okhttp3.**
+-dontwarn retrofit2.**

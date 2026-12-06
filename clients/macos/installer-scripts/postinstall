@@ -1,0 +1,46 @@
+#!/bin/bash
+set -u
+
+LOG_FILE="/var/log/opsvpn-installer.log"
+exec >> "$LOG_FILE" 2>&1
+echo "=== OpsVPN postinstall started at $(date) ==="
+
+APP_PATH="/Applications/OpsVPN.app"
+DRIVERS_DIR="$APP_PATH/Contents/Resources/Drivers"
+CONSOLE_USER="$(stat -f "%Su" /dev/console 2>/dev/null || echo "")"
+
+# Clear quarantine flags and ensure bundled drivers (if present) are executable
+xattr -rd com.apple.quarantine "$APP_PATH" >/dev/null 2>&1 || true
+if [ -d "$DRIVERS_DIR" ]; then
+  chmod +x "$DRIVERS_DIR"/* >/dev/null 2>&1 || true
+fi
+
+# Locate Homebrew (Apple Silicon default: /opt/homebrew/bin/brew, Intel: /usr/local/bin/brew)
+BREW_BIN=""
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  if [ -x "$candidate" ]; then
+    BREW_BIN="$candidate"
+    break
+  fi
+done
+
+# Run missing Homebrew protocol installs detached so macOS installd never hits its 600s script timeout
+if [ -n "$BREW_BIN" ] && [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
+  PKGS=""
+  [ -x "$DRIVERS_DIR/wg-quick" ]    || [ -x /opt/homebrew/bin/wg-quick ]    || [ -x /usr/local/bin/wg-quick ]    || PKGS="$PKGS wireguard-tools"
+  [ -x "$DRIVERS_DIR/openvpn" ]     || [ -x /opt/homebrew/sbin/openvpn ]    || [ -x /opt/homebrew/bin/openvpn ]    || [ -x /usr/local/sbin/openvpn ] || PKGS="$PKGS openvpn"
+  [ -x "$DRIVERS_DIR/openconnect" ] || [ -x /opt/homebrew/bin/openconnect ] || [ -x /usr/local/bin/openconnect ] || PKGS="$PKGS openconnect"
+
+  if [ -n "$PKGS" ]; then
+    echo "Launching background protocol setup via $BREW_BIN:$PKGS (log: /var/log/opsvpn-brew-setup.log)"
+    nohup su - "$CONSOLE_USER" -c "HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 $BREW_BIN install$PKGS" \
+      >/var/log/opsvpn-brew-setup.log 2>&1 </dev/null &
+  else
+    echo "All protocol binaries already present."
+  fi
+else
+  echo "Homebrew not found; native IKEv2 is active immediately, and WireGuard/OpenVPN/OpenConnect can be installed via Settings -> Copy Homebrew Command."
+fi
+
+echo "=== OpsVPN postinstall finished at $(date) ==="
+exit 0

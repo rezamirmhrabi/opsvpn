@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>OpsVPN for Firefox</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <img src="icons/opsvpn-logo.svg" alt="OpsVPN" class="logo" />
+        <span class="brand-name">OpsVPN</span>
+      </div>
+      <span id="status-pill" class="pill pill-off">NOT PROTECTED</span>
+    </header>
+
+    <!-- Power Orb -->
+    <section class="orb-wrap">
+      <div id="orb-ring" class="orb-ring">
+        <button id="connect-btn" class="orb-btn" type="button">
+          <span class="power-icon">&#9211;</span>
+          <span id="connect-label" class="orb-label">CONNECT</span>
+        </button>
+      </div>
+      <div id="error-box" class="error-text hidden"></div>
+    </section>
+
+    <!-- Auto-Detected Server Location -->
+    <section class="card">
+      <label class="field-label" for="server-select">Location</label>
+      <select id="server-select" class="input"></select>
+    </section>
+
+    <!-- User Credentials Only -->
+    <section class="card">
+      <div class="field-label">Account</div>
+      <div class="stack">
+        <input id="username-input" class="input" type="text" placeholder="Username" autocomplete="username" />
+        <input id="password-input" class="input" type="password" placeholder="Password" autocomplete="current-password" />
+      </div>
+      <label class="checkbox-row">
+        <input id="bypass-lan" type="checkbox" checked />
+        <span>Bypass local network (localhost / LAN)</span>
+      </label>
+    </section>
+
+    <footer class="footer">
+      Auto-routed encrypted tunnel &bull; Zero setup
+    </footer>
+  </div>
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

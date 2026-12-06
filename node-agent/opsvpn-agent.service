@@ -1,0 +1,16 @@
+[Unit]
+Description=OpsVPN VPS Node Agent
+After=network-online.target postgresql.service wg-quick@wg0.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/opsvpn-node-agent
+EnvironmentFile=/opt/opsvpn-node-agent/.env
+ExecStart=/usr/bin/node /opt/opsvpn-node-agent/dist/main.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

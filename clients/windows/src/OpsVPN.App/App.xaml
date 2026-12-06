@@ -1,0 +1,17 @@
+<Application x:Class="OpsVPN.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="OpsBg" Color="#140F15" />
+        <SolidColorBrush x:Key="OpsSurface" Color="#1F1721" />
+        <SolidColorBrush x:Key="OpsSurfaceElevated" Color="#2B1F2B" />
+        <SolidColorBrush x:Key="OpsPurple" Color="#7B4A6A" />
+        <SolidColorBrush x:Key="OpsPurpleDeep" Color="#5A334D" />
+        <SolidColorBrush x:Key="OpsPink" Color="#E27A9F" />
+        <SolidColorBrush x:Key="OpsEmerald" Color="#10B981" />
+        <SolidColorBrush x:Key="OpsDanger" Color="#EF4444" />
+        <SolidColorBrush x:Key="OpsText" Color="#F5F0ED" />
+        <SolidColorBrush x:Key="OpsMuted" Color="#B8A5B3" />
+    </Application.Resources>
+</Application>
