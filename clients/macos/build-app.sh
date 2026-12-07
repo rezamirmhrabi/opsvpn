@@ -71,7 +71,7 @@ chmod 755 "$APP_BUNDLE/Contents/Resources/opsvpn-helper"
 # 1) Anything you put in clients/macos/Drivers/ is copied as is.
 # 2) Otherwise (BUNDLE_BREW=1, the default) the tools are taken from THIS
 #    build Mac's Homebrew and made self-contained with dylibbundler:
-#      brew install wireguard-tools wireguard-go bash openvpn openconnect vpnc-scripts dylibbundler
+#      brew install wireguard-tools wireguard-go bash openvpn openconnect dylibbundler
 #    Binaries match the build Mac's CPU (Apple Silicon build → arm64 pkg).
 DRV="$APP_BUNDLE/Contents/Resources/Drivers"
 if [[ -d "$DIR/Drivers" ]] && [[ -n "$(ls -A "$DIR/Drivers" 2>/dev/null || true)" ]]; then
