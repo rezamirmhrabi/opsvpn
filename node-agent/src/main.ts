@@ -231,14 +231,20 @@ async function allocateNextIp(confContent: string): Promise<string> {
   throw new Error('WireGuard IP pool exhausted');
 }
 
+/**
+ * Applies wg0.conf to the live interface, the same way `opsvpn-wg` and the
+ * wg-quick docs do: `wg syncconf wg0 <(wg-quick strip wg0)`. The process
+ * substitution is a real pipe that `wg` can read. A temp file in /run did not
+ * work: `wg` got "fopen: Permission denied" there, and Node's own stdin
+ * pipes are sockets that /dev/stdin cannot open.
+ */
 async function reloadWireGuard(): Promise<void> {
-  const { stdout: stripped } = await execFileAsync('wg-quick', ['strip', WG_IF]);
-  const tmpFile = `/run/opsvpn-wg-strip-${process.pid}-${Date.now()}.conf`;
-  await fs.writeFile(tmpFile, stripped, { mode: 0o600 });
+  if (!/^[A-Za-z0-9_.-]+$/.test(WG_IF)) throw new Error(`Invalid WG_INTERFACE: ${WG_IF}`);
   try {
-    await execFileAsync('wg', ['syncconf', WG_IF, tmpFile]);
-  } finally {
-    await fs.rm(tmpFile, { force: true });
+    await execFileAsync('bash', ['-c', 'wg syncconf "$1" <(wg-quick strip "$1")', 'opsvpn-reload', WG_IF]);
+  } catch (err) {
+    const stderr = (err as { stderr?: string }).stderr?.trim();
+    throw new Error(`WireGuard reload failed: ${stderr || (err as Error).message}`);
   }
 }
 
@@ -400,8 +406,15 @@ async function registerWgPeerInternal(
       '',
     ].join('\n');
 
+    const original = await fs.readFile(WG_CONF, 'utf8');
     await writeWgConf(conf.trimEnd() + '\n' + block);
-    await reloadWireGuard();
+    try {
+      await reloadWireGuard();
+    } catch (err) {
+      // Keep wg0.conf in step with the live interface.
+      await writeWgConf(original);
+      throw err;
+    }
 
     return {
       label,
