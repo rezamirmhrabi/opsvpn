@@ -270,7 +270,7 @@ function SignupCard() {
         maxDevices: String(data.maxDevices),
         google: data.googleClientIds.join('\n'),
         apple: data.appleClientIds.join('\n'),
-        publicUrl: data.publicUrl || window.location.origin,
+        publicUrl: data.publicUrl || window.location.origin.replace('://panel.', '://'),
       });
   }, [data, form]);
 
@@ -315,7 +315,7 @@ function SignupCard() {
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Free trial (days)" hint="0 = no expiry"><Input type="number" min={0} value={form.trialDays} onChange={(e) => setForm({ ...form, trialDays: e.target.value })} /></Field>
             <Field label="Devices per account"><Input type="number" min={1} max={100} value={form.maxDevices} onChange={(e) => setForm({ ...form, maxDevices: e.target.value })} /></Field>
-            <Field label="Panel public URL" hint="Used for the Apple redirect"><Input className="ltr" value={form.publicUrl} onChange={(e) => setForm({ ...form, publicUrl: e.target.value })} /></Field>
+            <Field label="Panel public URL" hint="Where the apps reach /api/app (e.g. https://opsvpn.live)"><Input className="ltr" value={form.publicUrl} onChange={(e) => setForm({ ...form, publicUrl: e.target.value })} /></Field>
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
             <Field label="Google OAuth client IDs" hint="One per line. The first must be the Web client ID (the app uses it as serverClientId). Empty = Google sign-in off.">
