@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { IsArray, IsInt, IsOptional, IsString } from 'class-validator';
 import { JwtAuthGuard } from '../common/jwt.guard';
+import { isValidAdminKey } from '../common/config';
 import { ServersService } from './servers.service';
 
 class UpsertServerDto {
@@ -69,8 +70,7 @@ export class ServersController {
     @Headers('x-admin-api-key') adminKey: string | undefined,
     @Body() dto: UpsertServerDto,
   ) {
-    const expected = process.env.ADMIN_API_KEY || 'replace-with-admin-api-key';
-    if (!adminKey || adminKey !== expected) {
+    if (!isValidAdminKey(adminKey)) {
       throw new UnauthorizedException('Invalid admin API key');
     }
     return this.servers.upsertServer(dto);

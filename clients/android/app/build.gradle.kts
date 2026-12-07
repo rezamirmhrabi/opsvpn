@@ -13,10 +13,14 @@ android {
         applicationId = "com.opsvpn.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
+        // VPN node API (login, servers, WireGuard, profiles)
         buildConfigField("String", "API_BASE_URL", "\"https://opsvpn.tech:9444/api/v1/\"")
+        // Panel app API (sign-up, Google / Apple sign-in, delete account)
+        buildConfigField("String", "PANEL_API_URL", "\"https://opsvpn.live/api/app/v1/\"")
+        buildConfigField("String", "WEBSITE_URL", "\"https://opsvpn.live\"")
     }
 
     buildTypes {
@@ -70,6 +74,12 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("com.jakewharton.retrofit:retrofit2-kotlinx-serialization-converter:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Sign in with Google (Credential Manager) and Apple (Custom Tab web flow)
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("androidx.browser:browser:1.8.0")
 
     // Security (Keystore + EncryptedSharedPreferences)
     implementation("androidx.security:security-crypto:1.1.0-alpha06")

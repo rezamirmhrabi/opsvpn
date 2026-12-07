@@ -57,6 +57,8 @@ else
   echo "DB_PASS=$DB_PASS"             >> "$BASE/.secrets"
   chmod 600 "$BASE/.secrets"
 fi
+# Remember the node domain for opsvpn-enable-api.sh
+echo "DOMAIN=$DOMAIN" > "$BASE/node.env"
 
 WAN_IF="$(ip route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
 PUBLIC_IP="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')"
@@ -200,6 +202,7 @@ cp $LE/privkey.pem /etc/swanctl/private/opsvpn.key
 chmod 600 /etc/swanctl/private/opsvpn.key
 swanctl --load-creds >/dev/null 2>&1 || true
 systemctl restart ocserv || true
+systemctl restart opsvpn-agent 2>/dev/null || true
 EOF
 chmod +x /etc/letsencrypt/renewal-hooks/deploy/opsvpn.sh
 
@@ -246,27 +249,69 @@ systemctl restart freeradius
 
 cat > /usr/local/bin/opsvpn-user <<EOF
 #!/bin/bash
-set -e
+set -euo pipefail
 export PGPASSWORD='$DB_PASS'
-Q() { psql -h 127.0.0.1 -U radius -d radius -tAc "\$1"; }
-case "\$1" in
+EOF
+cat >> /usr/local/bin/opsvpn-user <<'USEREOF'
+AGENT_ENV=/opt/opsvpn-node-agent/.env
+# Values are passed as psql variables (:'u'), never pasted into the SQL text.
+PSQL() { psql -h 127.0.0.1 -U radius -d radius -v ON_ERROR_STOP=1 -tA "$@"; }
+agent_env() { sed -n "s/^$1=//p" "$AGENT_ENV" | tail -n1; }
+
+# Disconnect live IKEv2 / Cisco sessions of a user (WireGuard is handled by the agent).
+kick_sessions() {
+  local u="$1" id
+  if command -v occtl >/dev/null 2>&1; then occtl disconnect user "$u" >/dev/null 2>&1 || true; fi
+  if command -v swanctl >/dev/null 2>&1; then
+    swanctl --list-sas 2>/dev/null | awk -v u="$u" -v q="'" '
+      /^[^ ].*: #[0-9]+,/ { id=$2; sub(/^#/, "", id); sub(/,$/, "", id) }
+      index($0, "EAP: " q u q) { print id }' | sort -u | while read -r id; do
+        swanctl --terminate --ike-id "$id" >/dev/null 2>&1 || true
+      done || true
+  fi
+}
+
+case "${1:-}" in
 add)
-  [[ -n "\$2" && -n "\$3" ]] || { echo "usage: opsvpn-user add <user> <pass> [max_devices]"; exit 1; }
-  U="\${2//\'/}"; P="\${3//\'/}"; N="\${4:-5}"
-  Q "DELETE FROM radcheck WHERE username='\$U';"
-  Q "INSERT INTO radcheck(username,attribute,op,value) VALUES ('\$U','Cleartext-Password',':=','\$P'),('\$U','Simultaneous-Use',':=','\$N');"
-  echo "User \$U added (max \$N devices)";;
+  [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "usage: opsvpn-user add <user> <pass> [max_devices]"; exit 1; }
+  N="${4:-5}"
+  [[ "$N" =~ ^[0-9]+$ && "$N" -ge 1 ]] || { echo "max_devices must be a positive number"; exit 1; }
+  PSQL -v u="$2" -v p="$3" -v n="$N" >/dev/null <<'SQL'
+BEGIN;
+DELETE FROM radcheck WHERE username = :'u';
+INSERT INTO radcheck(username, attribute, op, value) VALUES
+  (:'u', 'Cleartext-Password', ':=', :'p'),
+  (:'u', 'Simultaneous-Use', ':=', :'n');
+COMMIT;
+SQL
+  echo "User $2 added (max $N devices)";;
 del)
-  U="\${2//\'/}"
-  Q "DELETE FROM radcheck WHERE username='\$U';"; Q "DELETE FROM radreply WHERE username='\$U';"
-  echo "User \$U removed";;
+  [[ -n "${2:-}" ]] || { echo "usage: opsvpn-user del <user>"; exit 1; }
+  U="$2"; DONE=0
+  # Prefer the agent: it also revokes the user's WireGuard peers immediately.
+  if [[ -f $AGENT_ENV ]] && systemctl is-active --quiet opsvpn-agent 2>/dev/null; then
+    ENC="$(jq -rn --arg u "$U" '$u|@uri')"
+    if curl -fsS -X DELETE "http://127.0.0.1:$(agent_env AGENT_PORT)/agent/v1/radius/users/$ENC" \
+         -H "X-OpsVPN-Agent-Secret: $(agent_env AGENT_SECRET)" >/dev/null; then
+      DONE=1
+    fi
+  fi
+  if [[ $DONE -eq 0 ]]; then
+    PSQL -v u="$U" >/dev/null <<'SQL'
+DELETE FROM radcheck WHERE username = :'u';
+DELETE FROM radreply WHERE username = :'u';
+SQL
+    echo "Note: WireGuard peers are revoked by opsvpn-agent within a minute once it runs."
+  fi
+  kick_sessions "$U"
+  echo "User $U removed";;
 list)
-  Q "SELECT DISTINCT username FROM radcheck ORDER BY 1;";;
+  PSQL -c "SELECT DISTINCT username FROM radcheck ORDER BY 1;";;
 online)
-  Q "SELECT username, nasipaddress, framedipaddress, acctstarttime FROM radacct WHERE acctstoptime IS NULL;";;
+  PSQL -c "SELECT username, nasipaddress, framedipaddress, acctstarttime FROM radacct WHERE acctstoptime IS NULL;";;
 *) echo "usage: opsvpn-user add|del|list|online";;
 esac
-EOF
+USEREOF
 chmod 700 /usr/local/bin/opsvpn-user
 
 # ------------------------------ strongSwan -----------------------------------
@@ -546,8 +591,8 @@ name() { echo "${1//[^A-Za-z0-9_-]/}-${2//[^A-Za-z0-9_-]/}"; }
 case "$1" in
 add)
   [[ -n "$2" && -n "$3" ]] || { echo "usage: opsvpn-wg add <user> <device>"; exit 1; }
-  N=$(name "$2" "$3")
-  grep -q "^# client: $N\$" $CONF && { echo "$N already exists"; exit 1; }
+  N=$(name "$2" "$3"); L="cli.$N"   # cli.* labels are never touched by opsvpn-agent
+  grep -qE "^# client: (cli\.)?$N\$" $CONF && { echo "$N already exists"; exit 1; }
   IP=""
   for i in $(seq 2 65533); do
     [[ $((i%256)) -eq 0 || $((i%256)) -eq 255 ]] && continue
@@ -557,7 +602,7 @@ add)
   [[ -n $IP ]] || { echo "address pool full"; exit 1; }
   PRIV=$(wg genkey); PUB=$(echo "$PRIV" | wg pubkey); PSK=$(wg genpsk)
   printf '\n# client: %s\n[Peer]\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = %s/32\n# end: %s\n' \
-    "$N" "$PUB" "$PSK" "$IP" "$N" >> $CONF
+    "$L" "$PUB" "$PSK" "$IP" "$L" >> $CONF
   cat > "$DIR/$N.conf" <<CFG
 [Interface]
 PrivateKey = $PRIV
@@ -575,10 +620,13 @@ CFG
   echo "Client config: $DIR/$N.conf"
   qrencode -t ansiutf8 < "$DIR/$N.conf";;
 del)
+  [[ -n "$2" && -n "$3" ]] || { echo "usage: opsvpn-wg del <user> <device>"; exit 1; }
   N=$(name "$2" "$3")
-  sed -i "/^# client: $N\$/,/^# end: $N\$/d" $CONF
+  # cli.<name> = added by this tool, <name> = added by older versions
+  sed -i -E "/^# client: (cli\.)?$N\$/,/^# end: (cli\.)?$N\$/d" $CONF
   rm -f "$DIR/$N.conf"; reload; echo "$N removed";;
 list)
+  # v2.* = app devices, cli.* = added with this tool, others = added before the update
   grep "^# client:" $CONF | sed 's/# client: //' || true
   echo; wg show wg0 latest-handshakes;;
 *) echo "usage: opsvpn-wg add|del <user> <device> | list";;

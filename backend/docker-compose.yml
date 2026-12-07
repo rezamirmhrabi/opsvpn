@@ -4,12 +4,13 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: opsvpn
-      POSTGRES_PASSWORD: opsvpn_pass
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: opsvpn_control
     volumes:
       - opsvpn_pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      # Loopback only: the database must never be reachable from the internet.
+      - "127.0.0.1:5432:5432"
 
 volumes:
   opsvpn_pgdata:

@@ -25,6 +25,9 @@ interface OpsApiService {
     @POST("auth/refresh")
     suspend fun refresh(@Body request: RefreshRequest): LoginResponse
 
+    @GET("auth/me")
+    suspend fun me(): MeResponse
+
     @GET("servers")
     suspend fun getServers(): List<ServerNode>
 

@@ -5,6 +5,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { DbService } from '../database/db.service';
+import { jwtSecret } from './config';
 
 export interface AuthUser {
   sub: string;
@@ -14,7 +16,10 @@ export interface AuthUser {
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private readonly jwt: JwtService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly db: DbService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
@@ -23,14 +28,32 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Missing Bearer token');
     }
     const token = authHeader.slice(7);
+    let payload: AuthUser;
     try {
-      const payload = await this.jwt.verifyAsync<AuthUser>(token, {
-        secret: process.env.JWT_SECRET || 'replace-with-strong-jwt-secret',
-      });
-      req.user = payload;
-      return true;
+      payload = await this.jwt.verifyAsync<AuthUser>(token, { secret: jwtSecret() });
     } catch {
       throw new UnauthorizedException('Invalid or expired token');
     }
+
+    // Tokens live 30 days: re-check the account on every request so that
+    // deactivated or expired users lose access immediately.
+    const res = await this.db.query<{
+      username: string;
+      max_devices: number;
+      is_active: boolean;
+      expires_at: string | null;
+    }>('SELECT username, max_devices, is_active, expires_at FROM users WHERE id = $1', [
+      payload.sub,
+    ]);
+    const user = res.rows[0];
+    if (
+      !user ||
+      !user.is_active ||
+      (user.expires_at && new Date(user.expires_at).getTime() < Date.now())
+    ) {
+      throw new UnauthorizedException('Account is disabled or expired');
+    }
+    req.user = { sub: payload.sub, username: user.username, maxDevices: user.max_devices };
+    return true;
   }
 }

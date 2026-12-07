@@ -5,8 +5,9 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import crypto from 'node:crypto';
+import * as crypto from 'node:crypto';
 import { DbService } from '../database/db.service';
+import { jwtRefreshSecret, jwtSecret } from '../common/config';
 import {
   AgentClientService,
   ServerNodeRow,
@@ -37,12 +38,11 @@ export class AuthService {
       maxDevices: user.max_devices,
     };
     const accessToken = this.jwt.sign(payload, {
-      secret: process.env.JWT_SECRET || 'replace-with-strong-jwt-secret',
+      secret: jwtSecret(),
       expiresIn: '30d',
     });
     const refreshToken = this.jwt.sign(payload, {
-      secret:
-        process.env.JWT_REFRESH_SECRET || 'replace-with-strong-refresh-secret',
+      secret: jwtRefreshSecret(),
       expiresIn: '30d',
     });
     const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
@@ -116,8 +116,7 @@ export class AuthService {
   async refresh(refreshToken: string) {
     try {
       const decoded = await this.jwt.verifyAsync<{ sub: string }>(refreshToken, {
-        secret:
-          process.env.JWT_REFRESH_SECRET || 'replace-with-strong-refresh-secret',
+        secret: jwtRefreshSecret(),
       });
       const res = await this.db.query<UserRow>(
         'SELECT * FROM users WHERE id = $1 AND is_active = TRUE LIMIT 1',

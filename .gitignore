@@ -1,0 +1,38 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Node (backend, node-agent)
+node_modules/
+dist/
+.env
+*.log
+
+# Android
+clients/android/.gradle/
+clients/android/build/
+clients/android/app/build/
+clients/android/local.properties
+clients/android/.kotlin/
+*.keystore
+*.jks
+
+# Apple (iOS / macOS)
+clients/macos/.swift-module-cache/
+clients/macos/.build/
+clients/macos/out/
+clients/macos/dist/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+clients/ios/*.xcodeproj/
+
+# Windows (.NET)
+clients/windows/**/bin/
+clients/windows/**/obj/
+clients/windows/.vs/
+
+# Firefox extension packages (build with web-ext / zip)
+clients/firefox-extension/dist/

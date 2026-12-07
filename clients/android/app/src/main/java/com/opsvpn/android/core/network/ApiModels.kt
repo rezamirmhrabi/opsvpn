@@ -120,3 +120,47 @@ data class OpenConnectProfileResponse(
     val protocol: String,
     val dns: String
 )
+
+@Serializable
+data class MeResponse(
+    val id: String,
+    val username: String,
+    val maxDevices: Int,
+    val accountExpiresAt: String? = null,
+    val createdAt: String? = null
+)
+
+// ------------------------------------------------------- panel (sign-up) API
+
+@Serializable
+data class AppConfig(
+    val signupEnabled: Boolean = false,
+    val trialDays: Int = 0,
+    val google: GoogleConfig = GoogleConfig(),
+    val apple: AppleConfig = AppleConfig()
+)
+
+@Serializable
+data class GoogleConfig(val enabled: Boolean = false, val serverClientId: String? = null)
+
+@Serializable
+data class AppleConfig(val enabled: Boolean = false)
+
+@Serializable
+data class SignupRequest(val username: String, val password: String)
+
+@Serializable
+data class IdTokenRequest(val idToken: String)
+
+@Serializable
+data class CodeRequest(val code: String)
+
+/** VPN credentials handed out by the panel; the app then signs in to the node API with them. */
+@Serializable
+data class AppCredentials(val username: String, val password: String, val created: Boolean = false)
+
+@Serializable
+data class DeleteAccountRequest(val username: String, val password: String)
+
+@Serializable
+data class OkResponse(val deleted: Boolean = false)
