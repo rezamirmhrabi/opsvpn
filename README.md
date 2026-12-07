@@ -8,7 +8,7 @@ Monorepo implementing the **OpsVPN** server installer, central control-plane API
 - `docs/PROTOCOL_CONTRACT.md` — Unified REST API & protocol specification.
 - `node-agent/` — Lightweight Fastify + TypeScript daemon running on each VPS to allocate `10.40.x.y/32` WireGuard peers, serve `.ovpn` profiles, and sync users into FreeRADIUS PostgreSQL.
 - `panel/` — Admin panel (Fastify API + React UI, Persian RTL, light theme): users, live sessions, WireGuard devices, traffic charts, multi-server management, 2FA and audit log. Installed on its own server with `panel/install.sh`.
-- `landing/` — Public landing page (static, three.js 3D hero, Persian/English). Installed with `landing/install.sh`.
+- `landing/` — Public landing page (static, three.js 3D hero, English). Installed with `landing/install.sh`.
 - `backend/` — Central NestJS + PostgreSQL control plane (JWT auth, server directory, device limit enforcement, WireGuard/IKEv2/OpenVPN/OpenConnect provisioning).
 - `clients/android/` — Kotlin + Jetpack Compose (`minSdk 26`) with `VpnEngine` abstraction (`WireGuardEngine`, `Ikev2Engine`, `OpenVpnEngine`, `OpenConnectEngine`), `EncryptedSharedPreferences`, Foreground Service, and Quick Settings Tile.
 - `clients/ios/` — SwiftUI + `NetworkExtension` (`project.yml` for XcodeGen), App Group shared Keychain, `CryptoKit` Curve25519 keypair generation, native `NEVPNProtocolIKEv2`, `WireGuardTunnelExtension`, `OpenVPNTunnelExtension`, and `OpenConnectTunnelExtension`.

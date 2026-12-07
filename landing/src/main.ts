@@ -1,14 +1,10 @@
-import '@fontsource-variable/vazirmatn';
 import '@fontsource/poppins/600.css';
 import '@fontsource/poppins/700.css';
 import '@fontsource/poppins/800.css';
 import './style.css';
 import { config } from './config';
-import { detectLang, dict, type Key, type Lang } from './i18n';
+import { t, type Key } from './i18n';
 
-let lang: Lang = detectLang();
-const t = (k: Key) => dict[lang][k];
-const faDigits = (s: string | number) => (lang === 'fa' ? String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]) : String(s));
 const flag = (cc: string) => String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 
 // --------------------------------------------------------------- icons
@@ -56,7 +52,6 @@ function nav() {
       ${logo()}
       <nav class="hidden lg:flex items-center gap-1">${links}</nav>
       <div class="flex items-center gap-2">
-        <button id="lang" class="h-10 rounded-xl px-3 text-sm font-bold text-plum-700 ring-1 ring-line bg-white/70 hover:ring-plum-300 transition font-brand">${lang === 'fa' ? 'EN' : 'فا'}</button>
         <a href="${config.ctaUrl}" target="_blank" rel="noopener" class="btn-primary !h-10 !px-4 !text-sm hidden sm:inline-flex">${t('nav.cta')}</a>
         <button id="menuBtn" class="lg:hidden grid h-10 w-10 place-items-center rounded-xl ring-1 ring-line bg-white/70" aria-label="menu">${icon('menu')}</button>
       </div>
@@ -80,18 +75,18 @@ function hero() {
         <span class="kicker"><span class="h-2 w-2 rounded-full bg-blush-500 animate-pulse"></span><span dir="ltr">${t('hero.badge')}</span></span>
         <h1 class="mt-6 text-[40px] sm:text-6xl font-black leading-[1.15] tracking-tight">
           ${t('hero.title1')}<br/>
-          <span class="bg-gradient-to-l from-plum-600 via-plum-500 to-blush-500 bg-clip-text text-transparent">${t('hero.title2')}</span>
+          <span class="bg-gradient-to-r from-plum-600 via-plum-500 to-blush-500 bg-clip-text text-transparent">${t('hero.title2')}</span>
         </h1>
         <p class="mt-6 max-w-xl text-lg leading-8 text-muted">${t('hero.text')}</p>
         <div class="mt-9 flex flex-wrap gap-3">
-          <a href="${config.ctaUrl}" target="_blank" rel="noopener" class="btn-primary">${t('hero.cta')} ${icon('arrow', 'h-4 w-4 rtl:rotate-180')}</a>
+          <a href="${config.ctaUrl}" target="_blank" rel="noopener" class="btn-primary">${t('hero.cta')} ${icon('arrow', 'h-4 w-4')}</a>
           <a href="#download" class="btn-ghost">${icon('download', 'h-4 w-4')} ${t('hero.cta2')}</a>
         </div>
         <div class="mt-12 grid max-w-md grid-cols-3 gap-4">
           ${[
-            [faDigits(4), t('hero.stat1')],
-            [faDigits(0), t('hero.stat2')],
-            [faDigits(5), t('hero.stat3')],
+            [4, t('hero.stat1')],
+            [0, t('hero.stat2')],
+            [5, t('hero.stat3')],
           ]
             .map(([n, l]) => `<div><p class="text-3xl font-black text-plum-700">${n}</p><p class="mt-1 text-sm text-muted">${l}</p></div>`)
             .join('')}
@@ -188,7 +183,7 @@ function how() {
           .map(
             (n) => `
           <div class="relative text-center reveal" style="transition-delay:${n * 100}ms">
-            <div class="relative mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-white text-3xl font-black text-plum-600 shadow-lg shadow-plum-600/10 ring-1 ring-line">${faDigits(n)}</div>
+            <div class="relative mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-white text-3xl font-black text-plum-600 shadow-lg shadow-plum-600/10 ring-1 ring-line">${n}</div>
             <h3 class="mt-6 text-lg font-extrabold">${t(`how${n}.t` as Key)}</h3>
             <p class="mt-2 text-muted">${t(`how${n}.d` as Key)}</p>
           </div>`,
@@ -212,7 +207,7 @@ function locations() {
             (l, i) => `
           <div class="card reveal flex items-center gap-4 p-5" style="transition-delay:${i * 50}ms">
             <span class="grid h-14 w-14 place-items-center rounded-2xl bg-canvas text-3xl">${flag(l.cc)}</span>
-            <div class="flex-1"><p class="font-bold">${l[lang]}</p><p class="mt-1 flex items-center gap-2 text-sm text-emerald-600"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>${t('loc.online')}</p></div>
+            <div class="flex-1"><p class="font-bold">${l.name}</p><p class="mt-1 flex items-center gap-2 text-sm text-emerald-600"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>${t('loc.online')}</p></div>
             <div class="flex items-end gap-0.5 h-6">${[0.4, 0.6, 0.8, 1].map((h) => `<span class="w-1.5 rounded-full ${h === 1 ? 'bg-plum-300' : 'bg-plum-500'}" style="height:${h * 100}%"></span>`).join('')}</div>
           </div>`,
           )
@@ -265,10 +260,10 @@ function pricing() {
             (p, i) => `
           <div class="reveal relative rounded-3xl p-8 ${p.featured ? 'bg-gradient-to-br from-plum-600 to-plum-800 text-white shadow-2xl shadow-plum-600/30 md:scale-105' : 'card'}" style="transition-delay:${i * 80}ms">
             ${p.featured ? `<span class="absolute -top-3 start-8 rounded-full bg-blush-500 px-3 py-1 text-xs font-bold text-white shadow">${t('price.popular')}</span>` : ''}
-            <p class="text-lg font-bold ${p.featured ? 'text-white/80' : 'text-muted'}">${faDigits(p.months)} ${p.months === 1 ? t('price.month') : t('price.months')}</p>
-            <p class="mt-4 text-4xl font-black tracking-tight">${p.price[lang]}</p>
+            <p class="text-lg font-bold ${p.featured ? 'text-white/80' : 'text-muted'}">${p.months} ${p.months === 1 ? t('price.month') : t('price.months')}</p>
+            <p class="mt-4 text-4xl font-black tracking-tight">${p.price}</p>
             <ul class="mt-7 space-y-3 text-[15px]">
-              ${[`${faDigits(p.devices)} ${t('price.devices')}`, t('price.all'), t('price.unlimited'), t('price.support')]
+              ${[`${p.devices} ${t('price.devices')}`, t('price.all'), t('price.unlimited'), t('price.support')]
                 .map((f) => `<li class="flex items-center gap-3"><span class="grid h-6 w-6 place-items-center rounded-full ${p.featured ? 'bg-white/15' : 'bg-plum-50 text-plum-600'}">${icon('check', 'h-3.5 w-3.5')}</span>${f}</li>`)
                 .join('')}
             </ul>
@@ -333,14 +328,12 @@ function footer() {
         <a href="${config.supportTelegram}" target="_blank" rel="noopener" class="grid h-10 w-10 place-items-center rounded-xl ring-1 ring-line hover:ring-plum-300 text-plum-600" aria-label="Telegram">${icon('send', 'h-4 w-4')}</a>
         <a href="mailto:${config.supportEmail}" class="grid h-10 w-10 place-items-center rounded-xl ring-1 ring-line hover:ring-plum-300 text-plum-600" aria-label="Email">${icon('mail', 'h-4 w-4')}</a>
       </div>
-      <p class="text-sm text-muted">© ${faDigits(new Date().getFullYear())} OpsVPN · ${t('footer.rights')}</p>
+      <p class="text-sm text-muted">© ${new Date().getFullYear()} OpsVPN · ${t('footer.rights')}</p>
     </div>
   </footer>`;
 }
 
 // --------------------------------------------------------------- 3D scene
-// The canvas is created once and moved into each re-render, so switching
-// language does not recreate the WebGL context.
 let sceneCanvas: HTMLCanvasElement | null = null;
 let sceneFailed = false;
 
@@ -376,9 +369,6 @@ function showFallback() {
 
 // --------------------------------------------------------------- render
 function render() {
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
-  document.title = t('meta.title');
   document.getElementById('app')!.innerHTML =
     nav() + '<main>' + hero() + marquee() + features() + protocols() + how() + locations() + download() + pricing() + faq() + cta() + '</main>' + footer();
   bind();
@@ -387,11 +377,6 @@ function render() {
 
 let io: IntersectionObserver | null = null;
 function bind() {
-  document.getElementById('lang')!.onclick = () => {
-    lang = lang === 'fa' ? 'en' : 'fa';
-    localStorage.setItem('opsvpn-lang', lang);
-    render();
-  };
   const menu = document.getElementById('mobileMenu')!;
   document.getElementById('menuBtn')!.onclick = () => menu.classList.toggle('hidden');
   menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => menu.classList.add('hidden')));

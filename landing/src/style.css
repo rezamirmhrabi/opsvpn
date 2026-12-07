@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Vazirmatn Variable", "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
-  --font-brand: "Poppins", "Vazirmatn Variable", sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "Poppins", ui-sans-serif, system-ui, sans-serif;
 
   --color-plum-50: #fbf6f9;
   --color-plum-100: #f5ebf1;
@@ -27,7 +27,6 @@
 
 html { scroll-behavior: smooth; scroll-padding-top: 88px; }
 body { @apply bg-canvas text-ink antialiased; }
-html[lang="en"] body { font-family: var(--font-brand); }
 ::selection { background: var(--color-plum-200); }
 
 @utility container-x { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
@@ -61,9 +60,7 @@ details summary::-webkit-details-marker { display: none; }
 details[open] .faq-icon { transform: rotate(45deg); }
 
 .marquee { animation: marquee 30s linear infinite; }
-html[dir="rtl"] .marquee { animation-name: marquee-rtl; }
 @keyframes marquee { to { transform: translateX(-50%); } }
-@keyframes marquee-rtl { to { transform: translateX(50%); } }
 
 .float { animation: float 6s ease-in-out infinite; }
 @keyframes float { 50% { transform: translateY(-10px); } }
