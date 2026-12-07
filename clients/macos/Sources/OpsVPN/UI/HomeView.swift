@@ -12,6 +12,7 @@ struct HomeView: View {
         case .connected: return OpsTheme.emerald
         case .connecting: return OpsTheme.amber
         case .error: return OpsTheme.danger
+        case .needsApproval: return OpsTheme.amber
         case .disconnected: return OpsTheme.pink
         }
     }
@@ -107,6 +108,43 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                 }
 
+                if case .needsApproval(let msg) = coordinator.state {
+                    VStack(spacing: 10) {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "checkmark.shield.fill")
+                                .foregroundColor(OpsTheme.amber)
+                                .font(.title3)
+                            Text(msg)
+                                .font(.caption)
+                                .foregroundColor(OpsTheme.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack(spacing: 10) {
+                            Button("Open System Settings") { MacVPNCoordinator.openProfilesSettings() }
+                                .buttonStyle(.borderedProminent)
+                                .tint(OpsTheme.purple)
+                            Button("Use WireGuard instead") {
+                                Task {
+                                    await coordinator.disconnect()
+                                    coordinator.selectedProtocol = .wireguard
+                                    SessionStore.shared.selectedProtocolRaw = OpsMacProtocol.wireguard.rawValue
+                                    await coordinator.connect()
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Waiting for approval…")
+                                .font(.caption2)
+                                .foregroundColor(OpsTheme.textMuted)
+                        }
+                    }
+                    .padding(14)
+                    .background(OpsTheme.amber.opacity(0.10))
+                    .cornerRadius(14)
+                }
+
                 if case .error(let msg) = coordinator.state {
                     Text(msg)
                         .font(.caption)
@@ -181,6 +219,7 @@ struct HomeView: View {
         case .connected: return "PROTECTED • \(formatDuration(elapsedSeconds))"
         case .connecting: return "CONNECTING..."
         case .error: return "ERROR"
+        case .needsApproval: return "ONE-TIME SETUP"
         case .disconnected: return "NOT PROTECTED"
         }
     }

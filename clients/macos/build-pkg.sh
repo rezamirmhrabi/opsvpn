@@ -41,7 +41,7 @@ pkgbuild \
   --root "$STAGE_ROOT" \
   --component-plist "$COMPONENT_PLIST" \
   --identifier "com.opsvpn.macos.pkg" \
-  --version "1.0.0" \
+  --version "1.1.0" \
   --install-location "/" \
   --scripts "$SCRIPTS_DIR" \
   "$COMPONENT_PKG"
@@ -81,7 +81,7 @@ cat > "$DIST_XML" <<EOF
     <choice id="com.opsvpn.macos.pkg" visible="false">
         <pkg-ref id="com.opsvpn.macos.pkg"/>
     </choice>
-    <pkg-ref id="com.opsvpn.macos.pkg" version="1.0.0" onConclusion="none">.pkg-component.pkg</pkg-ref>
+    <pkg-ref id="com.opsvpn.macos.pkg" version="1.1.0" onConclusion="none">.pkg-component.pkg</pkg-ref>
 </installer-gui-script>
 EOF
 

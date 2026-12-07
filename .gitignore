@@ -35,4 +35,4 @@ clients/windows/**/obj/
 clients/windows/.vs/
 
 # Firefox extension packages (build with web-ext / zip)
-clients/firefox-extension/dist/
+clients/browser-extension/dist/
