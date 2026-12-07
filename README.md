@@ -7,7 +7,7 @@ Monorepo implementing the **OpsVPN** server installer, central control-plane API
 - `server/opsvpn-install.sh` — Fixed Ubuntu 24.04 LTS all-in-one VPS installer (FreeRADIUS + PostgreSQL, strongSwan IKEv2, WireGuard, OpenVPN UDP/TCP, ocserv AnyConnect, Unbound private DNS on `10.99.0.1`, nftables, Let's Encrypt).
 - `docs/PROTOCOL_CONTRACT.md` — Unified REST API & protocol specification.
 - `node-agent/` — Lightweight Fastify + TypeScript daemon running on each VPS to allocate `10.40.x.y/32` WireGuard peers, serve `.ovpn` profiles, and sync users into FreeRADIUS PostgreSQL.
-- `panel/` — Admin panel (Fastify API + React UI, Persian RTL, light theme): users, live sessions, WireGuard devices, traffic charts, multi-server management, 2FA and audit log. Installed on its own server with `panel/install.sh`.
+- `panel/` — Admin panel (Fastify API + React UI, light theme): users, live sessions, WireGuard devices, traffic charts, multi-server management, 2FA and audit log. Installed on its own server with `panel/install.sh`.
 - `landing/` — Public landing page (static, three.js 3D hero, English). Installed with `landing/install.sh`.
 - `backend/` — Central NestJS + PostgreSQL control plane (JWT auth, server directory, device limit enforcement, WireGuard/IKEv2/OpenVPN/OpenConnect provisioning).
 - `clients/android/` — Kotlin + Jetpack Compose (`minSdk 26`) with `VpnEngine` abstraction (`WireGuardEngine`, `Ikev2Engine`, `OpenVpnEngine`, `OpenConnectEngine`), `EncryptedSharedPreferences`, Foreground Service, and Quick Settings Tile.

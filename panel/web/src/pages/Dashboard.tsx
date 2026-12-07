@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { get } from '../lib/api';
 import type { DayTraffic, FanOut, Overview } from '../lib/types';
-import { bitrate, bytes, bytesShort, dateShort, duration, fa, flag, PROTOCOLS } from '../lib/format';
+import { bitrate, bytes, bytesShort, dateShort, duration, num, flag, PROTOCOLS } from '../lib/format';
 import { Badge, Button, Card, CardHeader, Empty, ErrorBox, Meter, PageLoader, StatusDot, useAsync, Avatar } from '../components/ui';
 import { PageHeader } from '../components/Layout';
 
@@ -63,7 +63,7 @@ function ChartTip({ active, payload, label }: { active?: boolean; payload?: { na
       {payload.map((p) => (
         <p key={p.name} className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
-          {p.name === 'down' ? 'دانلود' : p.name === 'up' ? 'آپلود' : p.name}: <b className="num">{bytes(p.value)}</b>
+          {p.name === 'down' ? 'Download' : p.name === 'up' ? 'Upload' : p.name}: <b className="num">{bytes(p.value)}</b>
         </p>
       ))}
     </div>
@@ -122,18 +122,18 @@ export default function Dashboard() {
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader
-        title="داشبورد"
+        title="Dashboard"
         subtitle={
           nodesTotal ? (
             <span className="flex items-center gap-2">
               <StatusDot online={nodesOk === nodesTotal} />
-              {fa(nodesOk)} از {fa(nodesTotal)} سرور در دسترس · به‌روزرسانی خودکار هر ۲۰ ثانیه
+              {num(nodesOk)} of {num(nodesTotal)} server{nodesTotal === 1 ? '' : 's'} reachable · Auto-refresh every 20 s
             </span>
           ) : undefined
         }
         actions={
           <Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => reload()}>
-            بروزرسانی
+            Refresh
           </Button>
         }
       />
@@ -143,11 +143,11 @@ export default function Dashboard() {
         <Card>
           <Empty
             icon={<Server className="h-6 w-6" />}
-            title="هنوز سروری اضافه نشده"
-            text="برای شروع، سرور VPN خود را با آدرس و توکن پنل (خروجی opsvpn-enable-api.sh) اضافه کنید."
+            title="No servers yet"
+            text="To get started, add your VPN server with the URL and panel token printed by opsvpn-enable-api.sh."
             action={
               <Link to="/servers">
-                <Button>افزودن سرور</Button>
+                <Button>Add server</Button>
               </Link>
             }
           />
@@ -155,22 +155,22 @@ export default function Dashboard() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <Kpi icon={<Users className="h-5 w-5" />} label="کل کاربران" value={fa(agg.users)} hint={<>{fa(agg.active)} فعال · {fa(agg.disabled)} غیرفعال/منقضی</>} />
-            <Kpi icon={<UserCheck className="h-5 w-5" />} tone="green" label="کاربران آنلاین" value={fa(agg.online)} hint={<>{fa(agg.sessions)} اتصال فعال</>} />
-            <Kpi icon={<TrendingUp className="h-5 w-5" />} tone="pink" label="ترافیک امروز" value={bytes(agg.today.up + agg.today.down)} hint={<>پهنای باند لحظه‌ای {bitrate(agg.bandwidth)}</>} />
-            <Kpi icon={<Smartphone className="h-5 w-5" />} tone="amber" label="دستگاه‌ها" value={fa(agg.devices)} hint={<>{fa(agg.activeDevices)} فعال · {fa(agg.expiringSoon)} کاربر نزدیک انقضا</>} />
+            <Kpi icon={<Users className="h-5 w-5" />} label="Total users" value={num(agg.users)} hint={<>{num(agg.active)} active · {num(agg.disabled)} disabled/expired</>} />
+            <Kpi icon={<UserCheck className="h-5 w-5" />} tone="green" label="Online users" value={num(agg.online)} hint={<>{num(agg.sessions)} active sessions</>} />
+            <Kpi icon={<TrendingUp className="h-5 w-5" />} tone="pink" label="Traffic today" value={bytes(agg.today.up + agg.today.down)} hint={<>Live bandwidth {bitrate(agg.bandwidth)}</>} />
+            <Kpi icon={<Smartphone className="h-5 w-5" />} tone="amber" label="Devices" value={num(agg.devices)} hint={<>{num(agg.activeDevices)} active · {num(agg.expiringSoon)} expiring soon</>} />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-3">
             <Card className="xl:col-span-2">
               <CardHeader
                 icon={<Activity className="h-5 w-5" />}
-                title="ترافیک ۳۰ روز اخیر"
-                subtitle={<>مجموع {bytes(agg.last30.up + agg.last30.down)}</>}
+                title="Traffic, last 30 days"
+                subtitle={<>Total {bytes(agg.last30.up + agg.last30.down)}</>}
                 action={
                   <div className="flex gap-4 text-xs">
-                    <span className="flex items-center gap-1.5"><ArrowDownToLine className="h-3.5 w-3.5 text-plum-600" />دانلود {bytes(agg.last30.down)}</span>
-                    <span className="flex items-center gap-1.5"><ArrowUpFromLine className="h-3.5 w-3.5 text-blush-500" />آپلود {bytes(agg.last30.up)}</span>
+                    <span className="flex items-center gap-1.5"><ArrowDownToLine className="h-3.5 w-3.5 text-plum-600" />Download {bytes(agg.last30.down)}</span>
+                    <span className="flex items-center gap-1.5"><ArrowUpFromLine className="h-3.5 w-3.5 text-blush-500" />Upload {bytes(agg.last30.up)}</span>
                   </div>
                 }
               />
@@ -192,18 +192,18 @@ export default function Dashboard() {
                       <XAxis dataKey="day" tickFormatter={dateShort} tick={{ fontSize: 11, fill: '#8B7A86' }} axisLine={false} tickLine={false} minTickGap={24} />
                       <YAxis tickFormatter={bytesShort} tick={{ fontSize: 11, fill: '#8B7A86' }} axisLine={false} tickLine={false} width={52} />
                       <Tooltip content={<ChartTip />} />
-                      <Area type="monotone" dataKey="down" stroke="#7B4A6A" strokeWidth={2.5} fill="url(#gDown)" />
-                      <Area type="monotone" dataKey="up" stroke="#E27A9F" strokeWidth={2.5} fill="url(#gUp)" />
+                      <Area type="monotone" animationDuration={600} dataKey="down" stroke="#7B4A6A" strokeWidth={2.5} fill="url(#gDown)" />
+                      <Area type="monotone" animationDuration={600} dataKey="up" stroke="#E27A9F" strokeWidth={2.5} fill="url(#gUp)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="grid h-full place-items-center text-sm text-muted" dir="rtl">هنوز داده ترافیکی ثبت نشده</div>
+                  <div className="grid h-full place-items-center text-sm text-muted">No traffic recorded yet</div>
                 )}
               </div>
             </Card>
 
             <Card>
-              <CardHeader icon={<Wifi className="h-5 w-5" />} title="پروتکل‌ها" subtitle="اتصال‌های فعال به تفکیک پروتکل" />
+              <CardHeader icon={<Wifi className="h-5 w-5" />} title="Protocols" subtitle="Active sessions by protocol" />
               {agg.protocols.length ? (
                 <div className="px-5 pb-5">
                   <div className="relative h-48" dir="ltr">
@@ -218,8 +218,8 @@ export default function Dashboard() {
                     </ResponsiveContainer>
                     <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
                       <div>
-                        <p className="text-2xl font-extrabold num">{fa(agg.sessions)}</p>
-                        <p className="text-[11px] text-muted">اتصال</p>
+                        <p className="text-2xl font-extrabold num">{num(agg.sessions)}</p>
+                        <p className="text-[11px] text-muted">sessions</p>
                       </div>
                     </div>
                   </div>
@@ -232,14 +232,14 @@ export default function Dashboard() {
                             <span className="h-2.5 w-2.5 rounded-full" style={{ background: meta.color }} />
                             {meta.label}
                           </span>
-                          <span className="font-bold num">{fa(p.value)}</span>
+                          <span className="font-bold num">{num(p.value)}</span>
                         </div>
                       );
                     })}
                   </div>
                 </div>
               ) : (
-                <Empty icon={<Wifi className="h-6 w-6" />} title="اتصال فعالی نیست" />
+                <Empty icon={<Wifi className="h-6 w-6" />} title="No active sessions" />
               )}
             </Card>
           </div>
@@ -251,9 +251,9 @@ export default function Dashboard() {
               ))}
             </div>
             <Card>
-              <CardHeader icon={<TrendingUp className="h-5 w-5" />} title="پرمصرف‌ترین کاربران" subtitle="۳۰ روز اخیر" />
+              <CardHeader icon={<TrendingUp className="h-5 w-5" />} title="Top users" subtitle="Last 30 days" />
               <div className="px-5 pb-5 space-y-4">
-                {agg.top.length === 0 && <p className="py-8 text-center text-sm text-muted">داده‌ای نیست</p>}
+                {agg.top.length === 0 && <p className="py-8 text-center text-sm text-muted">No data</p>}
                 {agg.top.map((u, i) => (
                   <div key={u.username} className="flex items-center gap-3">
                     <Avatar name={u.username} />
@@ -266,7 +266,7 @@ export default function Dashboard() {
                         <Meter value={((u.up + u.down) / topMax) * 100} tone="plum" />
                       </div>
                     </div>
-                    <span className="w-5 text-center text-xs font-bold text-plum-300 num">{fa(i + 1)}</span>
+                    <span className="w-5 text-center text-xs font-bold text-plum-300 num">{num(i + 1)}</span>
                   </div>
                 ))}
               </div>
@@ -289,7 +289,7 @@ function NodeCard({ r }: { r: FanOut<Overview> }) {
             <p className="font-bold truncate">{r.node.name}</p>
             <p className="text-xs text-muted ltr text-start truncate">{r.node.url}</p>
           </div>
-          <Badge tone="red" dot>قطع</Badge>
+          <Badge tone="red" dot>Offline</Badge>
         </div>
         <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700 break-words">{r.error}</p>
       </Card>
@@ -309,18 +309,18 @@ function NodeCard({ r }: { r: FanOut<Overview> }) {
           <p className="text-xs text-muted ltr text-start truncate">{s.domain || s.hostname}</p>
         </div>
         <Badge tone={down.length ? 'amber' : 'green'} dot>
-          {down.length ? `${fa(down.length)} سرویس مشکل‌دار` : 'سالم'}
+          {down.length ? `${num(down.length)} services down` : 'Healthy'}
         </Badge>
       </div>
       <div className="mt-5 space-y-3.5 text-[13px]">
-        <Row icon={<Cpu className="h-4 w-4" />} label="پردازنده" value={s.cpuPercent == null ? '—' : `${fa(Math.round(s.cpuPercent))}٪`} meter={s.cpuPercent ?? 0} />
-        <Row icon={<MemoryStick className="h-4 w-4" />} label="حافظه" value={`${bytes(s.memory.total - s.memory.available)} از ${bytes(s.memory.total)}`} meter={mem} />
-        {disk != null && <Row icon={<HardDrive className="h-4 w-4" />} label="دیسک" value={`${fa(Math.round(disk))}٪`} meter={disk} />}
+        <Row icon={<Cpu className="h-4 w-4" />} label="CPU" value={s.cpuPercent == null ? '—' : `${num(Math.round(s.cpuPercent))}%`} meter={s.cpuPercent ?? 0} />
+        <Row icon={<MemoryStick className="h-4 w-4" />} label="Memory" value={`${bytes(s.memory.total - s.memory.available)} of ${bytes(s.memory.total)}`} meter={mem} />
+        {disk != null && <Row icon={<HardDrive className="h-4 w-4" />} label="Disk" value={`${num(Math.round(disk))}%`} meter={disk} />}
       </div>
       <div className="mt-5 grid grid-cols-3 gap-2 text-center">
-        <Mini label="آنلاین" value={fa(o.counts.onlineUsers)} />
-        <Mini label="شبکه" value={s.network ? bitrate(s.network.rxBps + s.network.txBps) : '—'} />
-        <Mini label="آپتایم" value={duration(s.uptimeSec)} />
+        <Mini label="Online" value={num(o.counts.onlineUsers)} />
+        <Mini label="Network" value={s.network ? bitrate(s.network.rxBps + s.network.txBps) : '—'} />
+        <Mini label="Uptime" value={duration(s.uptimeSec)} />
       </div>
       <div className="mt-4 flex flex-wrap gap-1.5">
         {services.map(([k, v]) => (
@@ -329,7 +329,7 @@ function NodeCard({ r }: { r: FanOut<Overview> }) {
           </Badge>
         ))}
       </div>
-      <p className="mt-3 text-[11px] text-muted">نسخه ایجنت {s.agentVersion}</p>
+      <p className="mt-3 text-[11px] text-muted">Agent version {s.agentVersion}</p>
     </Card>
   );
 }

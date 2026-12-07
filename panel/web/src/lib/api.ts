@@ -40,7 +40,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   if (!res.ok) {
     const d = (data || {}) as Record<string, unknown>;
     if (res.status === 401 && path !== '/auth/login') unauthorizedListeners.forEach((l) => l());
-    throw new ApiError(res.status, (d.message as string) || `خطا (${res.status})`, d);
+    throw new ApiError(res.status, (d.message as string) || `Error (${res.status})`, d);
   }
   return data as T;
 }

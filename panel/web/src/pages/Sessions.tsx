@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Activity, RefreshCw, Search, Unplug } from 'lucide-react';
 import { get, post } from '../lib/api';
 import type { FanOut, Session } from '../lib/types';
-import { ago, bytes, fa, flag, PROTOCOLS } from '../lib/format';
+import { ago, bytes, num, flag, PROTOCOLS } from '../lib/format';
 import { Avatar, Badge, Button, Card, Empty, ErrorBox, Input, PageLoader, Tabs, useAsync, useUi } from '../components/ui';
 import { PageHeader } from '../components/Layout';
 
@@ -25,13 +25,13 @@ export default function SessionsPage() {
   );
 
   const kick = async (username: string) => {
-    if (!(await confirm({ title: `قطع اتصال ${username}`, text: 'همه اتصال‌های این کاربر روی همه سرورها قطع می‌شود.', confirm: 'قطع اتصال', danger: true }))) return;
+    if (!(await confirm({ title: `Disconnect ${username}`, text: 'All sessions of this user on every server will be closed.', confirm: 'Disconnect', danger: true }))) return;
     try {
       await post(`/users/${encodeURIComponent(username)}/kick`);
-      toast('success', 'اتصال قطع شد');
+      toast('success', 'Disconnected');
       void reload(true);
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     }
   };
 
@@ -39,9 +39,9 @@ export default function SessionsPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <PageHeader
-        title="اتصال‌های زنده"
-        subtitle={`${fa(all.length)} اتصال فعال · ${fa(new Set(all.map((s) => s.username)).size)} کاربر · بروزرسانی هر ۱۰ ثانیه`}
-        actions={<Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => reload()}>بروزرسانی</Button>}
+        title="Live sessions"
+        subtitle={`${num(all.length)} active sessions · ${num(new Set(all.map((s) => s.username)).size)} users · Refreshes every 10 s`}
+        actions={<Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => reload()}>Refresh</Button>}
       />
       {error && <ErrorBox message={error} />}
       {(data || []).filter((r) => !r.ok).map((r) => <ErrorBox key={r.node.id} message={`${r.node.name}: ${r.error}`} />)}
@@ -50,27 +50,27 @@ export default function SessionsPage() {
           <Tabs
             value={proto}
             onChange={setProto}
-            items={[{ value: 'all', label: 'همه', count: all.length }, ...Object.entries(protos).map(([k, v]) => ({ value: k, label: (PROTOCOLS[k] || PROTOCOLS.other).label, count: v }))]}
+            items={[{ value: 'all', label: 'All', count: all.length }, ...Object.entries(protos).map(([k, v]) => ({ value: k, label: (PROTOCOLS[k] || PROTOCOLS.other).label, count: v }))]}
           />
           <div className="relative md:w-72">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input className="ps-9" placeholder="کاربر یا IP…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input className="ps-9" placeholder="User or IP…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
         {list.length === 0 ? (
-          <Empty icon={<Activity className="h-6 w-6" />} title="اتصال فعالی نیست" />
+          <Empty icon={<Activity className="h-6 w-6" />} title="No active sessions" />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-xs text-muted">
-                  <th className="px-4 py-3 text-start font-medium">کاربر</th>
-                  <th className="px-3 py-3 text-start font-medium">پروتکل</th>
-                  <th className="px-3 py-3 text-start font-medium">سرور</th>
-                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">IP کاربر</th>
-                  <th className="px-3 py-3 text-start font-medium hidden lg:table-cell">IP داخلی</th>
-                  <th className="px-3 py-3 text-start font-medium">مدت</th>
-                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">ترافیک</th>
+                  <th className="px-4 py-3 text-start font-medium">User</th>
+                  <th className="px-3 py-3 text-start font-medium">Protocol</th>
+                  <th className="px-3 py-3 text-start font-medium">servers</th>
+                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">Client IP</th>
+                  <th className="px-3 py-3 text-start font-medium hidden lg:table-cell">Tunnel IP</th>
+                  <th className="px-3 py-3 text-start font-medium">Duration</th>
+                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">Traffic</th>
                   <th className="w-12" />
                 </tr>
               </thead>
@@ -97,7 +97,7 @@ export default function SessionsPage() {
                       <td className="px-3 py-3 whitespace-nowrap">{ago(s.since)}</td>
                       <td className="px-3 py-3 hidden md:table-cell num">{bytes(s.up + s.down)}</td>
                       <td className="px-3 py-3">
-                        <Button variant="ghost" size="icon" title="قطع اتصال" onClick={() => kick(s.username)}>
+                        <Button variant="ghost" size="icon" title="Disconnect" onClick={() => kick(s.username)}>
                           <Unplug className="h-4 w-4 text-red-500" />
                         </Button>
                       </td>
@@ -110,7 +110,7 @@ export default function SessionsPage() {
         )}
       </Card>
       <p className="text-xs text-muted">
-        <Badge tone="gray">نکته</Badge> اتصال‌های WireGuard در «دستگاه‌ها» با زمان آخرین handshake نمایش داده می‌شوند.
+        <Badge tone="gray">Note</Badge> WireGuard connections are listed under “Devices” with their last handshake time.
       </p>
     </div>
   );

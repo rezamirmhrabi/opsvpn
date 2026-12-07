@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { CalendarPlus, Dices, Eye, EyeOff, Power, Save, Smartphone, Trash2, Unplug, X } from 'lucide-react';
 import { del, get, patch, post } from '../lib/api';
 import type { DayTraffic, FanOut, NodeInfo, UserDetail } from '../lib/types';
-import { addDays, ago, bytes, bytesShort, date, dateShort, dateTime, daysLeft, fa, flag, fromDateInput, PROTOCOLS, randomPassword, toDateInput } from '../lib/format';
+import { addDays, ago, bytes, bytesShort, date, dateShort, dateTime, daysLeft, num, flag, fromDateInput, PROTOCOLS, randomPassword, toDateInput } from '../lib/format';
 import { Avatar, Badge, Button, Card, CopyButton, Drawer, Empty, Field, Input, PageLoader, Tabs, Textarea, Toggle, useUi, ErrorBox } from '../components/ui';
 import { ExpiryText, StatusBadge } from './Users';
 
@@ -19,7 +19,7 @@ export default function UserDrawer({ username, nodes, onClose, onChanged }: { us
       setError('');
       setData(await get<FanOut<UserDetail>[]>(`/users/${encodeURIComponent(u)}`));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطا');
+      setError(e instanceof Error ? e.message : 'Error');
     }
   };
 
@@ -69,7 +69,7 @@ export default function UserDrawer({ username, nodes, onClose, onChanged }: { us
               {u && (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <StatusBadge status={u.status} />
-                  {merged.sessions.length > 0 && <Badge tone="green">{fa(merged.sessions.length)} اتصال زنده</Badge>}
+                  {merged.sessions.length > 0 && <Badge tone="green">{num(merged.sessions.length)} live sessions</Badge>}
                   <span className="text-lg">{found.map((r) => flag(r.node.countryCode)).join(' ')}</span>
                 </div>
               )}
@@ -85,11 +85,11 @@ export default function UserDrawer({ username, nodes, onClose, onChanged }: { us
               value={tab}
               onChange={setTab}
               items={[
-                { value: 'overview', label: 'نمای کلی' },
-                { value: 'sessions', label: 'اتصال‌ها', count: merged.sessions.length },
-                { value: 'devices', label: 'دستگاه‌ها', count: merged.devices.length },
-                { value: 'history', label: 'تاریخچه' },
-                { value: 'settings', label: 'تنظیمات' },
+                { value: 'overview', label: 'Overview' },
+                { value: 'sessions', label: 'Sessions', count: merged.sessions.length },
+                { value: 'devices', label: 'Devices', count: merged.devices.length },
+                { value: 'history', label: 'History' },
+                { value: 'settings', label: 'Settings' },
               ]}
             />
           </div>
@@ -117,28 +117,28 @@ function OverviewTab({ u, merged, found }: { u: UserDetail; merged: Merged; foun
   return (
     <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="اعتبار" value={<ExpiryText iso={u.expiresAt} />} />
-        <Stat label="مصرف ۳۰ روز" value={bytes(merged.total)} />
-        <Stat label="دستگاه‌ها" value={`${fa(u.devices.length)} / ${fa(u.maxDevices)}`} />
-        <Stat label="آخرین اتصال" value={ago(u.lastSeen)} />
+        <Stat label="Expires" value={<ExpiryText iso={u.expiresAt} />} />
+        <Stat label="30-day usage" value={bytes(merged.total)} />
+        <Stat label="Devices" value={`${num(u.devices.length)} / ${num(u.maxDevices)}`} />
+        <Stat label="Last seen" value={ago(u.lastSeen)} />
       </div>
       {left !== null && left >= 0 && left <= 3 && (
-        <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">اعتبار این کاربر کمتر از {fa(left + 1)} روز دیگر تمام می‌شود.</div>
+        <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">This account expires in less than {num(left + 1)} days.</div>
       )}
 
       <Card className="p-5">
-        <p className="text-[13px] text-muted mb-3">اطلاعات ورود</p>
+        <p className="text-[13px] text-muted mb-3">Credentials</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center justify-between rounded-xl bg-canvas px-4 py-2.5">
             <div>
-              <p className="text-[11px] text-muted">نام کاربری</p>
+              <p className="text-[11px] text-muted">Username</p>
               <p className="font-brand font-semibold ltr">{u.username}</p>
             </div>
             <CopyButton text={u.username} />
           </div>
           <div className="flex items-center justify-between rounded-xl bg-canvas px-4 py-2.5">
             <div>
-              <p className="text-[11px] text-muted">رمز عبور</p>
+              <p className="text-[11px] text-muted">Password</p>
               <p className="font-brand font-semibold ltr">{show ? u.password : '••••••••••'}</p>
             </div>
             <div className="flex">
@@ -150,11 +150,11 @@ function OverviewTab({ u, merged, found }: { u: UserDetail; merged: Merged; foun
           </div>
         </div>
         {u.note && <p className="mt-3 rounded-xl bg-blush-100/50 px-4 py-2.5 text-sm">{u.note}</p>}
-        <p className="mt-3 text-xs text-muted">ساخته شده در {date(u.createdAt)}</p>
+        <p className="mt-3 text-xs text-muted">Created {date(u.createdAt)}</p>
       </Card>
 
       <Card className="p-5">
-        <p className="text-[13px] text-muted mb-3">مصرف روزانه</p>
+        <p className="text-[13px] text-muted mb-3">Daily usage</p>
         <div className="h-56" dir="ltr">
           <ResponsiveContainer>
             <BarChart data={merged.series} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
@@ -163,9 +163,9 @@ function OverviewTab({ u, merged, found }: { u: UserDetail; merged: Merged; foun
               <YAxis tickFormatter={bytesShort} tick={{ fontSize: 10, fill: '#8B7A86' }} axisLine={false} tickLine={false} width={48} />
               <Tooltip
                 cursor={{ fill: '#F5EBF1' }}
-                formatter={(v: number, n: string) => [bytes(v), n === 'down' ? 'دانلود' : 'آپلود']}
+                formatter={(v: number, n: string) => [bytes(v), n === 'down' ? 'Download' : 'Upload']}
                 labelFormatter={(l: string) => dateShort(l)}
-                contentStyle={{ borderRadius: 12, border: '1px solid #EEE6EA', fontFamily: 'inherit', direction: 'rtl' }}
+                contentStyle={{ borderRadius: 12, border: '1px solid #EEE6EA', fontFamily: 'inherit' }}
               />
               <Bar dataKey="down" stackId="a" fill="#7B4A6A" radius={[0, 0, 0, 0]} />
               <Bar dataKey="up" stackId="a" fill="#E27A9F" radius={[4, 4, 0, 0]} />
@@ -176,7 +176,7 @@ function OverviewTab({ u, merged, found }: { u: UserDetail; merged: Merged; foun
 
       {found.length > 1 && (
         <Card className="p-5">
-          <p className="text-[13px] text-muted mb-3">وضعیت روی سرورها</p>
+          <p className="text-[13px] text-muted mb-3">Status per server</p>
           <div className="space-y-2">
             {found.map((r) => (
               <div key={r.node.id} className="flex items-center justify-between text-sm">
@@ -204,23 +204,23 @@ function SessionsTab({ username, sessions, onDone }: { username: string; session
   const { toast, confirm } = useUi();
   const [busy, setBusy] = useState(false);
   const kick = async () => {
-    if (!(await confirm({ title: 'قطع همه اتصال‌ها', text: 'همه اتصال‌های فعال این کاربر روی همه سرورها قطع می‌شود. کاربر می‌تواند دوباره وصل شود.', confirm: 'قطع اتصال', danger: true }))) return;
+    if (!(await confirm({ title: 'Disconnect all', text: 'All active sessions of this user on every server will be closed. The user can reconnect.', confirm: 'Disconnect', danger: true }))) return;
     setBusy(true);
     try {
       await post(`/users/${encodeURIComponent(username)}/kick`);
-      toast('success', 'اتصال‌ها قطع شد');
+      toast('success', 'Sessions closed');
       onDone();
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     } finally {
       setBusy(false);
     }
   };
-  if (!sessions.length) return <Card><Empty icon={<Unplug className="h-6 w-6" />} title="اتصال فعالی ندارد" /></Card>;
+  if (!sessions.length) return <Card><Empty icon={<Unplug className="h-6 w-6" />} title="No active sessions" /></Card>;
   return (
     <>
       <div className="flex justify-end">
-        <Button variant="danger" size="sm" loading={busy} icon={<Unplug className="h-4 w-4" />} onClick={kick}>قطع همه اتصال‌ها</Button>
+        <Button variant="danger" size="sm" loading={busy} icon={<Unplug className="h-4 w-4" />} onClick={kick}>Disconnect all</Button>
       </div>
       {sessions.map((s) => (
         <Card key={`${s.node.id}-${s.id}`} className="p-4">
@@ -229,10 +229,10 @@ function SessionsTab({ username, sessions, onDone }: { username: string; session
             <span className="text-xs text-muted">{flag(s.node.countryCode)} {s.node.name}</span>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-            <KV k="IP کاربر" v={<span className="ltr">{s.clientIp || '—'}</span>} />
-            <KV k="IP داخلی" v={<span className="ltr">{s.vpnIp || '—'}</span>} />
-            <KV k="از" v={ago(s.since)} />
-            <KV k="ترافیک" v={bytes(s.up + s.down)} />
+            <KV k="Client IP" v={<span className="ltr">{s.clientIp || '—'}</span>} />
+            <KV k="Tunnel IP" v={<span className="ltr">{s.vpnIp || '—'}</span>} />
+            <KV k="Since" v={ago(s.since)} />
+            <KV k="Traffic" v={bytes(s.up + s.down)} />
           </div>
         </Card>
       ))}
@@ -252,16 +252,16 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
 function DevicesTab({ devices, maxDevices, onDone }: { devices: (UserDetail['devices'][number] & { node: NodeInfo })[]; maxDevices: number; onDone: () => void }) {
   const { toast, confirm } = useUi();
   const revoke = async (d: (typeof devices)[number]) => {
-    if (!(await confirm({ title: 'حذف دستگاه', text: 'کلید WireGuard این دستگاه باطل می‌شود. اپ در اتصال بعدی دوباره ثبت‌نام می‌کند (اگر کاربر فعال باشد).', confirm: 'حذف', danger: true }))) return;
+    if (!(await confirm({ title: 'Remove device', text: "This device's WireGuard key will be revoked. The app re-registers on its next connection (if the user is active).", confirm: 'Delete', danger: true }))) return;
     try {
       await del(`/nodes/${d.node.id}/agent/devices/${encodeURIComponent(d.label)}`);
-      toast('success', 'دستگاه حذف شد');
+      toast('success', 'Device removed');
       onDone();
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     }
   };
-  if (!devices.length) return <Card><Empty icon={<Smartphone className="h-6 w-6" />} title="دستگاهی ثبت نشده" text={`سقف دستگاه این کاربر ${fa(maxDevices)} است.`} /></Card>;
+  if (!devices.length) return <Card><Empty icon={<Smartphone className="h-6 w-6" />} title="No devices registered" text={`Device limit for this user: ${num(maxDevices)}.`} /></Card>;
   return (
     <>
       {devices.map((d) => (
@@ -276,15 +276,15 @@ function DevicesTab({ devices, maxDevices, onDone }: { devices: (UserDetail['dev
                 {flag(d.node.countryCode)} {d.node.name} · <span className="ltr">{d.ip}</span>
               </p>
             </div>
-            {d.active ? <Badge tone="green" dot>فعال</Badge> : <Badge>بی‌کار</Badge>}
-            <Button variant="ghost" size="icon" onClick={() => revoke(d)} title="حذف">
+            {d.active ? <Badge tone="green" dot>Active</Badge> : <Badge>Idle</Badge>}
+            <Button variant="ghost" size="icon" onClick={() => revoke(d)} title="Delete">
               <Trash2 className="h-4 w-4 text-red-500" />
             </Button>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-            <KV k="آخرین handshake" v={ago(d.latestHandshake)} />
-            <KV k="دریافت" v={bytes(d.down)} />
-            <KV k="ارسال" v={bytes(d.up)} />
+            <KV k="Last handshake" v={ago(d.latestHandshake)} />
+            <KV k="Received" v={bytes(d.down)} />
+            <KV k="Sent" v={bytes(d.up)} />
           </div>
         </Card>
       ))}
@@ -293,16 +293,16 @@ function DevicesTab({ devices, maxDevices, onDone }: { devices: (UserDetail['dev
 }
 
 function HistoryTab({ history }: { history: (UserDetail['history'][number] & { node: NodeInfo })[] }) {
-  if (!history.length) return <Card><Empty icon={<CalendarPlus className="h-6 w-6" />} title="تاریخچه‌ای ثبت نشده" text="اتصال‌های IKEv2، OpenVPN و Cisco اینجا نمایش داده می‌شوند." /></Card>;
+  if (!history.length) return <Card><Empty icon={<CalendarPlus className="h-6 w-6" />} title="No history yet" text="IKEv2, OpenVPN and Cisco sessions are listed here." /></Card>;
   return (
     <Card className="overflow-hidden">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-xs text-muted bg-canvas/60">
-            <th className="px-4 py-2.5 text-start font-medium">پروتکل</th>
-            <th className="px-4 py-2.5 text-start font-medium">شروع</th>
-            <th className="px-4 py-2.5 text-start font-medium hidden sm:table-cell">پایان</th>
-            <th className="px-4 py-2.5 text-start font-medium">ترافیک</th>
+            <th className="px-4 py-2.5 text-start font-medium">Protocol</th>
+            <th className="px-4 py-2.5 text-start font-medium">Start</th>
+            <th className="px-4 py-2.5 text-start font-medium hidden sm:table-cell">End</th>
+            <th className="px-4 py-2.5 text-start font-medium">Traffic</th>
           </tr>
         </thead>
         <tbody>
@@ -316,7 +316,7 @@ function HistoryTab({ history }: { history: (UserDetail['history'][number] & { n
                 <span className="block text-[11px] text-muted ltr text-start">{h.clientIp}</span>
               </td>
               <td className="px-4 py-2.5 num">{dateTime(h.start)}</td>
-              <td className="px-4 py-2.5 num hidden sm:table-cell">{h.stop ? dateTime(h.stop) : <Badge tone="green">فعال</Badge>}</td>
+              <td className="px-4 py-2.5 num hidden sm:table-cell">{h.stop ? dateTime(h.stop) : <Badge tone="green">Active</Badge>}</td>
               <td className="px-4 py-2.5 num">{bytes(h.up + h.down)}</td>
             </tr>
           ))}
@@ -340,107 +340,107 @@ function SettingsTab({ u, onDone, onDeleted }: { u: UserDetail; nodes: NodeInfo[
     try {
       const r = (await fn()) as { results?: { name: string; ok: boolean; error?: string }[] } | undefined;
       const failed = r?.results?.filter((x) => !x.ok) || [];
-      if (failed.length) toast('error', `روی ${failed.map((f) => f.name).join('، ')} ناموفق: ${failed[0].error}`);
+      if (failed.length) toast('error', `Failed on ${failed.map((f) => f.name).join(', ')}: ${failed[0].error}`);
       else toast('success', msg);
       onDone();
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     } finally {
       setBusy('');
     }
   };
 
-  const extend = (days: number) => run(`ext${days}`, () => patch(path, { expiresAt: addDays(u.expiresAt, days), disabled: false }), `${fa(days)} روز تمدید شد`);
+  const extend = (days: number) => run(`ext${days}`, () => patch(path, { expiresAt: addDays(u.expiresAt, days), disabled: false }), `${num(days)} days added`);
 
   return (
     <>
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-bold">وضعیت حساب</p>
-            <p className="text-xs text-muted mt-0.5">کاربر غیرفعال نمی‌تواند وصل شود و اتصال‌هایش قطع می‌شود.</p>
+            <p className="font-bold">Account status</p>
+            <p className="text-xs text-muted mt-0.5">Disabled users cannot connect and their sessions are closed.</p>
           </div>
           <Toggle
             checked={!u.disabled}
             disabled={!!busy}
-            onChange={(v) => run('toggle', () => patch(path, { disabled: !v }), v ? 'کاربر فعال شد' : 'کاربر غیرفعال شد')}
+            onChange={(v) => run('toggle', () => patch(path, { disabled: !v }), v ? 'User enabled' : 'User disabled')}
           />
         </div>
       </Card>
 
       <Card className="p-5 space-y-4">
-        <p className="font-bold">تمدید سریع</p>
+        <p className="font-bold">Quick extend</p>
         <div className="flex flex-wrap gap-2">
           {[7, 30, 90, 365].map((d) => (
             <Button key={d} variant="soft" size="sm" loading={busy === `ext${d}`} icon={<CalendarPlus className="h-3.5 w-3.5" />} onClick={() => extend(d)}>
-              {d === 365 ? '۱ سال' : `${fa(d)} روز`}
+              {d === 365 ? '1 year' : `${num(d)} days`}
             </Button>
           ))}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="تاریخ انقضا" hint={expiry ? date(fromDateInput(expiry)) : 'خالی = نامحدود'}>
+          <Field label="Expiry date" hint={expiry ? date(fromDateInput(expiry)) : 'Leave empty for no expiry'}>
             <Input type="date" className="ltr" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
           </Field>
-          <Field label="حداکثر دستگاه">
+          <Field label="Max devices">
             <Input type="number" min={1} max={100} className="ltr" value={maxDevices} onChange={(e) => setMaxDevices(e.target.value)} />
           </Field>
         </div>
-        <Field label="یادداشت">
+        <Field label="Note">
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <div className="flex justify-end">
           <Button
             loading={busy === 'save'}
             icon={<Save className="h-4 w-4" />}
-            onClick={() => run('save', () => patch(path, { expiresAt: fromDateInput(expiry), maxDevices: Number(maxDevices), note }), 'ذخیره شد')}
+            onClick={() => run('save', () => patch(path, { expiresAt: fromDateInput(expiry), maxDevices: Number(maxDevices), note }), 'Saved')}
           >
-            ذخیره تغییرات
+            Save changes
           </Button>
         </div>
       </Card>
 
       <Card className="p-5 space-y-3">
-        <p className="font-bold">تغییر رمز عبور</p>
-        <p className="text-xs text-muted">با تغییر رمز، همه اتصال‌ها و توکن‌های اپ کاربر باطل می‌شود.</p>
+        <p className="font-bold">Change password</p>
+        <p className="text-xs text-muted">Changing the password signs the user out of every session and app.</p>
         <div className="flex gap-2">
-          <Input className="ltr font-brand" placeholder="رمز جدید" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input className="ltr font-brand" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <Button variant="soft" size="icon" className="h-10 w-10 shrink-0" onClick={() => setPassword(randomPassword(12))}>
             <Dices className="h-4 w-4" />
           </Button>
           <Button
             disabled={password.length < 6}
             loading={busy === 'pw'}
-            onClick={() => run('pw', () => patch(path, { password }), 'رمز تغییر کرد').then(() => setPassword(''))}
+            onClick={() => run('pw', () => patch(path, { password }), 'Password changed').then(() => setPassword(''))}
           >
-            تغییر
+            Change
           </Button>
         </div>
       </Card>
 
       <Card className="p-5 border-red-100">
-        <p className="font-bold text-red-700">منطقه خطر</p>
+        <p className="font-bold text-red-700">Danger zone</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="secondary" loading={busy === 'kick'} icon={<Power className="h-4 w-4" />} onClick={() => run('kick', () => post(`${path}/kick`), 'اتصال‌ها قطع شد')}>
-            قطع همه اتصال‌ها
+          <Button variant="secondary" loading={busy === 'kick'} icon={<Power className="h-4 w-4" />} onClick={() => run('kick', () => post(`${path}/kick`), 'Sessions closed')}>
+            Disconnect all
           </Button>
           <Button
             variant="danger"
             loading={busy === 'del'}
             icon={<Trash2 className="h-4 w-4" />}
             onClick={async () => {
-              if (!(await confirm({ title: `حذف ${u.username}`, text: 'کاربر، دستگاه‌ها و اتصال‌هایش از همه سرورها حذف می‌شود. این کار قابل بازگشت نیست.', confirm: 'حذف کاربر', danger: true }))) return;
+              if (!(await confirm({ title: `Delete ${u.username}`, text: 'The user, their devices and sessions are removed from every server. This cannot be undone.', confirm: 'Delete user', danger: true }))) return;
               setBusy('del');
               try {
                 await del(path);
-                toast('success', 'کاربر حذف شد');
+                toast('success', 'User deleted');
                 onDeleted();
               } catch (e) {
-                toast('error', e instanceof Error ? e.message : 'خطا');
+                toast('error', e instanceof Error ? e.message : 'Error');
                 setBusy('');
               }
             }}
           >
-            حذف کاربر
+            Delete user
           </Button>
         </div>
       </Card>

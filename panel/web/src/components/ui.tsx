@@ -217,7 +217,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
       <span className="flex-1">{message}</span>
       {onRetry && (
         <Button size="sm" variant="secondary" onClick={onRetry}>
-          تلاش دوباره
+          Retry
         </Button>
       )}
     </div>
@@ -249,7 +249,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
           {it.label}
           {it.count !== undefined && (
             <span className={cx('rounded-md px-1.5 text-[11px] num', value === it.value ? 'bg-plum-100 text-plum-700' : 'bg-white/70')}>
-              {new Intl.NumberFormat('fa-IR').format(it.count)}
+              {new Intl.NumberFormat('en-US').format(it.count)}
             </span>
           )}
         </button>
@@ -266,7 +266,7 @@ export function CopyButton({ text, label, className }: { text: string; label?: s
       variant="ghost"
       size={label ? 'sm' : 'icon'}
       className={className}
-      title="کپی"
+      title="Copy"
       onClick={async () => {
         await navigator.clipboard.writeText(text).catch(() => undefined);
         setDone(true);
@@ -301,7 +301,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
             <h2 className="text-lg font-bold">{title}</h2>
             {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="بستن">
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
           </Button>
         </div>
@@ -319,8 +319,7 @@ export function Drawer({ open, onClose, children, width = 'max-w-2xl' }: { open:
   return createPortal(
     <div className="fixed inset-0 z-40 flex justify-end" dir="ltr">
       <div className="absolute inset-0 bg-plum-900/25 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
-      {/* opens from the left in RTL layouts */}
-      <div dir="rtl" className={cx('relative me-auto h-full w-full bg-canvas shadow-pop animate-slide-in overflow-y-auto', width)}>
+            <div className={cx('relative ms-auto h-full w-full bg-canvas shadow-pop animate-slide-in overflow-y-auto', width)}>
         {children}
       </div>
     </div>,
@@ -399,10 +398,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => close(false)}>
-              انصراف
+              Cancel
             </Button>
             <Button variant={confirmState?.danger ? 'danger' : 'primary'} onClick={() => close(true)} autoFocus>
-              {confirmState?.confirm || 'تأیید'}
+              {confirmState?.confirm || 'Confirm'}
             </Button>
           </>
         }

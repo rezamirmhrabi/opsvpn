@@ -1,22 +1,22 @@
-const faNum = new Intl.NumberFormat('fa-IR');
-const faNum1 = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 });
+const numFmt = new Intl.NumberFormat('en-US');
+const numFmt1 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 
-export const fa = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? '—' : faNum.format(n));
-export const fa1 = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? '—' : faNum1.format(n));
+export const num = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? '—' : numFmt.format(n));
+export const num1 = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? '—' : numFmt1.format(n));
 
 export function bytes(n: number | null | undefined): string {
-  if (!n) return '۰ بایت';
-  const units = ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت', 'ترابایت'];
+  if (!n) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
   let v = n;
   while (v >= 1024 && i < units.length - 1) {
     v /= 1024;
     i++;
   }
-  return `${faNum1.format(i >= 2 ? Math.round(v * 10) / 10 : Math.round(v))} ${units[i]}`;
+  return `${numFmt1.format(i >= 2 ? Math.round(v * 10) / 10 : Math.round(v))} ${units[i]}`;
 }
 
-/** Short unit for charts (LTR axis). */
+/** Compact unit for chart axes. */
 export function bytesShort(n: number): string {
   if (!n) return '0';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -31,15 +31,15 @@ export function bytesShort(n: number): string {
 
 export function bitrate(bytesPerSec: number): string {
   const bits = bytesPerSec * 8;
-  if (bits < 1000) return `${fa(Math.round(bits))} b/s`;
-  if (bits < 1e6) return `${fa1(bits / 1e3)} Kb/s`;
-  if (bits < 1e9) return `${fa1(bits / 1e6)} Mb/s`;
-  return `${fa1(bits / 1e9)} Gb/s`;
+  if (bits < 1000) return `${num(Math.round(bits))} b/s`;
+  if (bits < 1e6) return `${num1(bits / 1e3)} Kb/s`;
+  if (bits < 1e9) return `${num1(bits / 1e6)} Mb/s`;
+  return `${num1(bits / 1e9)} Gb/s`;
 }
 
-const jalali = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: 'long', day: 'numeric' });
-const jalaliShort = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'short', day: 'numeric' });
-const jalaliTime = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+const dateFmt = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+const dateShortFmt = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric' });
+const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   month: 'short',
   day: 'numeric',
@@ -47,16 +47,16 @@ const jalaliTime = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
   minute: '2-digit',
 });
 
-export const date = (iso: string | null | undefined) => (iso ? jalali.format(new Date(iso)) : '—');
-export const dateShort = (iso: string) => jalaliShort.format(new Date(iso));
-export const dateTime = (iso: string | null | undefined) => (iso ? jalaliTime.format(new Date(iso)) : '—');
+export const date = (iso: string | null | undefined) => (iso ? dateFmt.format(new Date(iso)) : '—');
+export const dateShort = (iso: string) => dateShortFmt.format(new Date(iso));
+export const dateTime = (iso: string | null | undefined) => (iso ? dateTimeFmt.format(new Date(iso)) : '—');
 
-const rtf = new Intl.RelativeTimeFormat('fa', { numeric: 'auto' });
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 export function ago(iso: string | null | undefined): string {
-  if (!iso) return 'هرگز';
+  if (!iso) return 'Never';
   const diff = (new Date(iso).getTime() - Date.now()) / 1000;
   const abs = Math.abs(diff);
-  if (abs < 45) return 'همین الان';
+  if (abs < 45) return 'Just now';
   if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
   if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day');
@@ -65,13 +65,13 @@ export function ago(iso: string | null | undefined): string {
 }
 
 export function duration(sec: number): string {
-  if (sec < 60) return `${fa(Math.max(0, Math.round(sec)))} ثانیه`;
+  if (sec < 60) return `${Math.max(0, Math.round(sec))}s`;
   const d = Math.floor(sec / 86400);
   const h = Math.floor((sec % 86400) / 3600);
   const m = Math.floor((sec % 3600) / 60);
-  if (d) return `${fa(d)} روز${h ? ` و ${fa(h)} ساعت` : ''}`;
-  if (h) return `${fa(h)} ساعت${m ? ` و ${fa(m)} دقیقه` : ''}`;
-  return `${fa(m)} دقیقه`;
+  if (d) return `${d}d${h ? ` ${h}h` : ''}`;
+  if (h) return `${h}h${m ? ` ${m}m` : ''}`;
+  return `${m}m`;
 }
 
 export function daysLeft(iso: string | null): number | null {
@@ -89,7 +89,7 @@ export const PROTOCOLS: Record<string, { label: string; color: string }> = {
   ikev2: { label: 'IKEv2', color: '#E27A9F' },
   openvpn: { label: 'OpenVPN', color: '#F59E0B' },
   openconnect: { label: 'Cisco', color: '#10B981' },
-  other: { label: 'سایر', color: '#94A3B8' },
+  other: { label: 'Other', color: '#94A3B8' },
 };
 
 export function randomUsername(): string {

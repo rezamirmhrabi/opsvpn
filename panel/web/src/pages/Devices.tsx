@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { RefreshCw, Search, Smartphone, Terminal, Trash2 } from 'lucide-react';
 import { del, get } from '../lib/api';
 import type { Device, FanOut, NodeInfo } from '../lib/types';
-import { ago, bytes, fa, flag } from '../lib/format';
+import { ago, bytes, num, flag } from '../lib/format';
 import { Badge, Button, Card, Empty, ErrorBox, Input, PageLoader, StatusDot, Tabs, useAsync, useUi } from '../components/ui';
 import { PageHeader } from '../components/Layout';
 
@@ -24,13 +24,13 @@ export default function DevicesPage() {
   });
 
   const revoke = async (d: Device & { node: NodeInfo }) => {
-    if (!(await confirm({ title: 'حذف دستگاه', text: <>کلید WireGuard «<span className="ltr">{d.deviceId || d.label}</span>» از سرور {d.node.name} حذف می‌شود.</>, confirm: 'حذف', danger: true }))) return;
+    if (!(await confirm({ title: 'Remove device', text: <>The WireGuard key “<span className="ltr">{d.deviceId || d.label}</span>” on {d.node.name} will be removed.</>, confirm: 'Delete', danger: true }))) return;
     try {
       await del(`/nodes/${d.node.id}/agent/devices/${encodeURIComponent(d.label)}`);
-      toast('success', 'دستگاه حذف شد');
+      toast('success', 'Device removed');
       void reload(true);
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     }
   };
 
@@ -38,9 +38,9 @@ export default function DevicesPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <PageHeader
-        title="دستگاه‌های WireGuard"
-        subtitle={`${fa(all.length)} دستگاه · ${fa(all.filter((d) => d.active).length)} فعال در ۳ دقیقه اخیر`}
-        actions={<Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => reload()}>بروزرسانی</Button>}
+        title="WireGuard devices — WireGuard"
+        subtitle={`${num(all.length)} devices · ${num(all.filter((d) => d.active).length)} active in the last 3 minutes`}
+        actions={<Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => reload()}>Refresh</Button>}
       />
       {error && <ErrorBox message={error} />}
       <Card>
@@ -49,19 +49,19 @@ export default function DevicesPage() {
             value={f}
             onChange={setF}
             items={[
-              { value: 'all', label: 'همه', count: all.length },
-              { value: 'active', label: 'فعال', count: all.filter((d) => d.active).length },
-              { value: 'idle', label: 'بی‌کار', count: all.filter((d) => !d.active).length },
-              { value: 'cli', label: 'دستی / قدیمی', count: all.filter((d) => d.kind !== 'app').length },
+              { value: 'all', label: 'All', count: all.length },
+              { value: 'active', label: 'Active', count: all.filter((d) => d.active).length },
+              { value: 'idle', label: 'Idle', count: all.filter((d) => !d.active).length },
+              { value: 'cli', label: 'Manual / legacy', count: all.filter((d) => d.kind !== 'app').length },
             ]}
           />
           <div className="relative md:w-72">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input className="ps-9" placeholder="کاربر، دستگاه یا IP…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input className="ps-9" placeholder="User, device or IP…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
         {list.length === 0 ? (
-          <Empty icon={<Smartphone className="h-6 w-6" />} title="دستگاهی پیدا نشد" />
+          <Empty icon={<Smartphone className="h-6 w-6" />} title="No devices found" />
         ) : (
           <div className="grid gap-3 p-4 md:grid-cols-2 2xl:grid-cols-3">
             {list.map((d) => (
@@ -74,22 +74,22 @@ export default function DevicesPage() {
                     <p className="font-semibold ltr text-start truncate">{d.username || d.label}</p>
                     <p className="text-xs text-muted ltr text-start truncate">{d.deviceId || d.label}</p>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => revoke(d)} title="حذف">
+                  <Button variant="ghost" size="icon" onClick={() => revoke(d)} title="Delete">
                     <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="flex items-center gap-1.5 text-xs">
                     <StatusDot online={d.active} />
-                    {d.active ? 'متصل' : ago(d.latestHandshake)}
+                    {d.active ? 'Connected' : ago(d.latestHandshake)}
                   </span>
-                  <Badge tone={d.kind === 'app' ? 'plum' : d.kind === 'cli' ? 'blue' : 'gray'}>{d.kind === 'app' ? 'اپ' : d.kind === 'cli' ? 'CLI' : 'قدیمی'}</Badge>
+                  <Badge tone={d.kind === 'app' ? 'plum' : d.kind === 'cli' ? 'blue' : 'gray'}>{d.kind === 'app' ? 'App' : d.kind === 'cli' ? 'CLI' : 'Legacy'}</Badge>
                   <span className="text-xs text-muted">{flag(d.node.countryCode)} {d.node.name}</span>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-canvas p-2.5 text-center text-xs">
                   <div><p className="text-muted">IP</p><p className="mt-0.5 font-semibold ltr">{d.ip}</p></div>
-                  <div><p className="text-muted">دریافت</p><p className="mt-0.5 font-semibold num">{bytes(d.down)}</p></div>
-                  <div><p className="text-muted">ارسال</p><p className="mt-0.5 font-semibold num">{bytes(d.up)}</p></div>
+                  <div><p className="text-muted">Received</p><p className="mt-0.5 font-semibold num">{bytes(d.down)}</p></div>
+                  <div><p className="text-muted">Sent</p><p className="mt-0.5 font-semibold num">{bytes(d.up)}</p></div>
                 </div>
               </div>
             ))}

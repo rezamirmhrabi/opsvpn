@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { del, get, patch, post } from '../lib/api';
 import type { MergedUser, NodeInfo, NodeUser } from '../lib/types';
-import { addDays, ago, bytes, date, daysLeft, fa, flag, fromDateInput, randomPassword, randomUsername } from '../lib/format';
+import { addDays, ago, bytes, date, daysLeft, num, flag, fromDateInput, randomPassword, randomUsername } from '../lib/format';
 import {
   Avatar,
   Badge,
@@ -67,18 +67,18 @@ function toRow(u: MergedUser): Row {
 }
 
 export function StatusBadge({ status }: { status: NodeUser['status'] }) {
-  if (status === 'active') return <Badge tone="green" dot>فعال</Badge>;
-  if (status === 'expired') return <Badge tone="amber" dot>منقضی</Badge>;
-  return <Badge tone="red" dot>غیرفعال</Badge>;
+  if (status === 'active') return <Badge tone="green" dot>Active</Badge>;
+  if (status === 'expired') return <Badge tone="amber" dot>Expired</Badge>;
+  return <Badge tone="red" dot>Disabled</Badge>;
 }
 
 export function ExpiryText({ iso }: { iso: string | null }) {
   const d = daysLeft(iso);
-  if (d === null) return <span className="text-muted">نامحدود</span>;
+  if (d === null) return <span className="text-muted">Unlimited</span>;
   if (d < 0) return <span className="text-red-600">{date(iso)}</span>;
   return (
     <span className={cx(d <= 3 ? 'text-amber-600 font-semibold' : '')}>
-      {fa(d)} روز
+      {num(d)} days
       <span className="block text-[11px] font-normal text-muted">{date(iso)}</span>
     </span>
   );
@@ -147,10 +147,10 @@ export default function UsersPage() {
   const bulk = async (action: 'disable' | 'enable' | 'extend' | 'delete') => {
     const names = [...selected];
     if (!names.length) return;
-    const labels = { disable: 'غیرفعال‌سازی', enable: 'فعال‌سازی', extend: 'تمدید ۳۰ روزه', delete: 'حذف' };
+    const labels = { disable: 'Disable', enable: 'Enable', extend: 'Extend 30 days', delete: 'Delete' };
     const ok = await confirm({
-      title: `${labels[action]} ${fa(names.length)} کاربر`,
-      text: action === 'delete' ? 'این کاربران از همه سرورها حذف می‌شوند و قابل بازگشت نیست.' : 'این عملیات روی همه سرورها اعمال می‌شود.',
+      title: `${labels[action]} ${num(names.length)} users`,
+      text: action === 'delete' ? 'These users will be deleted from every server. This cannot be undone.' : 'This applies to every server.',
       confirm: labels[action],
       danger: action === 'delete' || action === 'disable',
     });
@@ -170,7 +170,7 @@ export default function UsersPage() {
     }
     setBusy(false);
     setSelected(new Set());
-    toast(fail ? 'error' : 'success', fail ? `${fa(fail)} مورد ناموفق بود` : 'انجام شد');
+    toast(fail ? 'error' : 'success', fail ? `${num(fail)} item(s) failed` : 'Done');
     void reload(true);
   };
 
@@ -179,22 +179,22 @@ export default function UsersPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <PageHeader
-        title="کاربران"
-        subtitle={`${fa(rows.length)} کاربر روی ${fa(nodes.length)} سرور`}
+        title="Users"
+        subtitle={`${num(rows.length)} user${rows.length === 1 ? '' : 's'} on ${num(nodes.length)} server${nodes.length === 1 ? '' : 's'}`}
         actions={
           <>
-            <Button variant="secondary" size="icon" onClick={() => reload()} title="بروزرسانی">
+            <Button variant="secondary" size="icon" onClick={() => reload()} title="Refresh">
               <RefreshCw className="h-4 w-4" />
             </Button>
             <Button icon={<UserPlus className="h-4 w-4" />} onClick={() => setCreateOpen(true)} disabled={!nodes.length}>
-              کاربر جدید
+              New user
             </Button>
           </>
         }
       />
       {error && <ErrorBox message={error} onRetry={reload} />}
       {nodes.filter((n) => n.ok === false).map((n) => (
-        <ErrorBox key={n.id} message={`سرور «${n.name}» در دسترس نیست: ${n.error}`} />
+        <ErrorBox key={n.id} message={`Server “${n.name}” is unreachable: ${n.error}`} />
       ))}
 
       <Card>
@@ -203,22 +203,22 @@ export default function UsersPage() {
             value={filter}
             onChange={setFilter}
             items={[
-              { value: 'all', label: 'همه', count: counts.all },
-              { value: 'online', label: 'آنلاین', count: counts.online },
-              { value: 'active', label: 'فعال', count: counts.active },
-              { value: 'expiring', label: 'رو به انقضا', count: counts.expiring },
-              { value: 'expired', label: 'منقضی', count: counts.expired },
-              { value: 'disabled', label: 'غیرفعال', count: counts.disabled },
+              { value: 'all', label: 'All', count: counts.all },
+              { value: 'online', label: 'Online', count: counts.online },
+              { value: 'active', label: 'Active', count: counts.active },
+              { value: 'expiring', label: 'Expiring', count: counts.expiring },
+              { value: 'expired', label: 'Expired', count: counts.expired },
+              { value: 'disabled', label: 'Disabled', count: counts.disabled },
             ]}
           />
           <div className="flex flex-wrap gap-2">
             <div className="relative flex-1 min-w-48">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-              <Input placeholder="جستجوی نام یا یادداشت…" className="ps-9" value={q} onChange={(e) => setQ(e.target.value)} />
+              <Input placeholder="Search name or note…" className="ps-9" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             {nodes.length > 1 && (
               <Select className="w-auto" value={nodeFilter} onChange={(e) => setNodeFilter(e.target.value)}>
-                <option value="">همه سرورها</option>
+                <option value="">All servers</option>
                 {nodes.map((n) => (
                   <option key={n.id} value={n.id}>
                     {flag(n.countryCode)} {n.name}
@@ -227,31 +227,31 @@ export default function UsersPage() {
               </Select>
             )}
             <Select className="w-auto" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-              <option value="recent">جدیدترین</option>
-              <option value="name">نام</option>
-              <option value="traffic">بیشترین مصرف</option>
-              <option value="expiry">نزدیک‌ترین انقضا</option>
+              <option value="recent">Newest</option>
+              <option value="name">Name</option>
+              <option value="traffic">Most usage</option>
+              <option value="expiry">Expires soonest</option>
             </Select>
           </div>
         </div>
 
         {selected.size > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-line bg-plum-50/60 px-4 py-2.5 animate-fade-in">
-            <span className="text-sm font-semibold text-plum-700 me-2">{fa(selected.size)} انتخاب شده</span>
-            <Button size="sm" variant="secondary" loading={busy} icon={<CalendarPlus className="h-3.5 w-3.5" />} onClick={() => bulk('extend')}>تمدید ۳۰ روز</Button>
-            <Button size="sm" variant="secondary" loading={busy} icon={<CheckCircle2 className="h-3.5 w-3.5" />} onClick={() => bulk('enable')}>فعال</Button>
-            <Button size="sm" variant="secondary" loading={busy} icon={<Ban className="h-3.5 w-3.5" />} onClick={() => bulk('disable')}>غیرفعال</Button>
-            <Button size="sm" variant="danger" loading={busy} icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => bulk('delete')}>حذف</Button>
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>لغو</Button>
+            <span className="text-sm font-semibold text-plum-700 me-2">{num(selected.size)} selected</span>
+            <Button size="sm" variant="secondary" loading={busy} icon={<CalendarPlus className="h-3.5 w-3.5" />} onClick={() => bulk('extend')}>Extend 30 days</Button>
+            <Button size="sm" variant="secondary" loading={busy} icon={<CheckCircle2 className="h-3.5 w-3.5" />} onClick={() => bulk('enable')}>Active</Button>
+            <Button size="sm" variant="secondary" loading={busy} icon={<Ban className="h-3.5 w-3.5" />} onClick={() => bulk('disable')}>Disabled</Button>
+            <Button size="sm" variant="danger" loading={busy} icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => bulk('delete')}>Delete</Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
           </div>
         )}
 
         {filtered.length === 0 ? (
           <Empty
             icon={<UsersIcon className="h-6 w-6" />}
-            title={rows.length ? 'کاربری با این فیلتر پیدا نشد' : 'هنوز کاربری ندارید'}
-            text={rows.length ? undefined : 'اولین کاربر را بسازید؛ همان نام کاربری و رمز روی همه سرورهای انتخابی کار می‌کند.'}
-            action={!rows.length && nodes.length ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>ساخت کاربر</Button> : undefined}
+            title={rows.length ? 'No users match this filter' : 'No users yet'}
+            text={rows.length ? undefined : 'Create your first user; the same username and password work on every selected server.'}
+            action={!rows.length && nodes.length ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>Create user</Button> : undefined}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -270,13 +270,13 @@ export default function UsersPage() {
                       }}
                     />
                   </th>
-                  <th className="px-3 py-3 text-start font-medium">کاربر</th>
-                  <th className="px-3 py-3 text-start font-medium">وضعیت</th>
-                  <th className="px-3 py-3 text-start font-medium">انقضا</th>
-                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">دستگاه</th>
-                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">مصرف ۳۰ روز</th>
-                  <th className="px-3 py-3 text-start font-medium hidden lg:table-cell">آخرین اتصال</th>
-                  {nodes.length > 1 && <th className="px-3 py-3 text-start font-medium hidden xl:table-cell">سرورها</th>}
+                  <th className="px-3 py-3 text-start font-medium">User</th>
+                  <th className="px-3 py-3 text-start font-medium">Status</th>
+                  <th className="px-3 py-3 text-start font-medium">Expires</th>
+                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">Devices</th>
+                  <th className="px-3 py-3 text-start font-medium hidden md:table-cell">30-day usage</th>
+                  <th className="px-3 py-3 text-start font-medium hidden lg:table-cell">Last seen</th>
+                  {nodes.length > 1 && <th className="px-3 py-3 text-start font-medium hidden xl:table-cell">Servers</th>}
                 </tr>
               </thead>
               <tbody>
@@ -313,16 +313,16 @@ export default function UsersPage() {
                     <td className="px-3 py-3">
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge status={r.status} />
-                        {r.online > 0 && <span className="text-[11px] text-emerald-600">{fa(r.online)} اتصال</span>}
+                        {r.online > 0 && <span className="text-[11px] text-emerald-600">{num(r.online)} sessions</span>}
                       </div>
                     </td>
                     <td className="px-3 py-3 num"><ExpiryText iso={r.primary.expiresAt} /></td>
                     <td className="px-3 py-3 hidden md:table-cell num">
-                      {fa(r.devices)} <span className="text-muted">/ {fa(r.primary.maxDevices)}</span>
+                      {num(r.devices)} <span className="text-muted">/ {num(r.primary.maxDevices)}</span>
                     </td>
                     <td className="px-3 py-3 hidden md:table-cell num">{bytes(r.traffic)}</td>
                     <td className="px-3 py-3 hidden lg:table-cell text-muted">
-                      {r.online > 0 ? <span className="flex items-center gap-2 text-emerald-600"><StatusDot online />هم‌اکنون</span> : ago(r.lastSeen)}
+                      {r.online > 0 ? <span className="flex items-center gap-2 text-emerald-600"><StatusDot online />Now</span> : ago(r.lastSeen)}
                     </td>
                     {nodes.length > 1 && (
                       <td className="px-3 py-3 hidden xl:table-cell">
@@ -343,13 +343,13 @@ export default function UsersPage() {
         {pages > 1 && (
           <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm">
             <span className="text-muted">
-              {fa(page * PAGE + 1)}–{fa(Math.min(filtered.length, (page + 1) * PAGE))} از {fa(filtered.length)}
+              {num(page * PAGE + 1)}–{num(Math.min(filtered.length, (page + 1) * PAGE))} of {num(filtered.length)}
             </span>
             <div className="flex gap-1">
               <Button size="icon" variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
-              <span className="grid min-w-16 place-items-center num">{fa(page + 1)} / {fa(pages)}</span>
+              <span className="grid min-w-16 place-items-center num">{num(page + 1)} / {num(pages)}</span>
               <Button size="icon" variant="secondary" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
@@ -366,11 +366,11 @@ export default function UsersPage() {
 
 // ------------------------------------------------------------------ create
 const PRESETS = [
-  { days: 30, label: '۱ ماه' },
-  { days: 90, label: '۳ ماه' },
-  { days: 180, label: '۶ ماه' },
-  { days: 365, label: '۱ سال' },
-  { days: 0, label: 'نامحدود' },
+  { days: 30, label: '1 month' },
+  { days: 90, label: '3 months' },
+  { days: 180, label: '6 months' },
+  { days: 365, label: '1 year' },
+  { days: 0, label: 'Unlimited' },
 ];
 
 function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; onClose: () => void; nodes: NodeInfo[]; onCreated: () => void }) {
@@ -413,7 +413,7 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
       setResult({ ...r, expiresAt });
       onCreated();
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     } finally {
       setLoading(false);
     }
@@ -422,27 +422,27 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
   if (result) {
     const servers = nodes.filter((n) => result.results.some((r) => r.ok && r.name === n.name));
     const share = [
-      'اطلاعات اتصال OpsVPN',
-      `نام کاربری: ${result.username}`,
-      `رمز عبور: ${result.password}`,
-      `انقضا: ${result.expiresAt ? date(result.expiresAt) : 'نامحدود'}`,
-      `تعداد دستگاه: ${maxDevices}`,
-      servers.length ? `سرورها: ${servers.map((s) => new URL(s.url).hostname).join('، ')}` : '',
-      'برنامه را از opsvpn.live دانلود کنید.',
+      'OpsVPN connection details OpsVPN',
+      `Username: ${result.username}`,
+      `Password: ${result.password}`,
+      `Expires: ${result.expiresAt ? date(result.expiresAt) : 'Unlimited'}`,
+      `Devices: ${maxDevices}`,
+      servers.length ? `Servers: ${servers.map((s) => new URL(s.url).hostname).join(', ')}` : '',
+      'Download the app at opsvpn.live.',
     ]
       .filter(Boolean)
       .join('\n');
     return (
-      <Modal open={open} onClose={onClose} title="کاربر ساخته شد" subtitle="این اطلاعات را برای کاربر بفرستید" footer={<Button onClick={onClose}>بستن</Button>}>
+      <Modal open={open} onClose={onClose} title="User created" subtitle="Send these details to the user" footer={<Button onClick={onClose}>Close</Button>}>
         <div className="rounded-3xl bg-gradient-to-br from-plum-600 to-plum-800 p-5 text-white shadow-lg">
           <div className="flex items-center justify-between">
             <span className="font-brand text-lg font-extrabold" dir="ltr">ops<span className="text-blush-300">vpn</span></span>
-            <Badge tone="pink">{result.expiresAt ? `تا ${date(result.expiresAt)}` : 'نامحدود'}</Badge>
+            <Badge tone="pink">{result.expiresAt ? `until ${date(result.expiresAt)}` : 'Unlimited'}</Badge>
           </div>
           <div className="mt-6 space-y-3">
             {[
-              ['نام کاربری', result.username],
-              ['رمز عبور', result.password],
+              ['Username', result.username],
+              ['Password', result.password],
             ].map(([k, v]) => (
               <div key={k} className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3">
                 <div>
@@ -458,11 +458,11 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
           {result.results.map((r) => (
             <div key={r.name} className="flex items-center justify-between text-sm">
               <span>{r.name}</span>
-              {r.ok ? <Badge tone="green">ساخته شد</Badge> : <Badge tone="red">{r.error || 'ناموفق'}</Badge>}
+              {r.ok ? <Badge tone="green">Created</Badge> : <Badge tone="red">{r.error || 'failed'}</Badge>}
             </div>
           ))}
         </div>
-        <CopyButton text={share} label="کپی متن کامل برای ارسال" className="mt-4 w-full border border-line" />
+        <CopyButton text={share} label="Copy full message" className="mt-4 w-full border border-line" />
       </Modal>
     );
   }
@@ -471,31 +471,31 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
     <Modal
       open={open}
       onClose={onClose}
-      title="کاربر جدید"
-      subtitle="همین اطلاعات روی همه سرورهای انتخابی ساخته می‌شود"
+      title="New user"
+      subtitle="The same credentials are created on every selected server"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>انصراف</Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button loading={loading} onClick={submit} disabled={!username || password.length < 6 || !nodeIds.length}>
-            ساخت کاربر
+            Create user
           </Button>
         </>
       }
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="نام کاربری">
+          <Field label="Username">
             <div className="flex gap-2">
               <Input className="ltr" value={username} onChange={(e) => setUsername(e.target.value)} />
-              <Button variant="soft" size="icon" className="h-10 w-10 shrink-0" onClick={() => setUsername(randomUsername())} title="تصادفی">
+              <Button variant="soft" size="icon" className="h-10 w-10 shrink-0" onClick={() => setUsername(randomUsername())} title="Random">
                 <Dices className="h-4 w-4" />
               </Button>
             </div>
           </Field>
-          <Field label="رمز عبور" hint="حداقل ۶ کاراکتر">
+          <Field label="Password" hint="At least 6 characters">
             <div className="flex gap-2">
               <Input className="ltr font-brand" value={password} onChange={(e) => setPassword(e.target.value)} />
-              <Button variant="soft" size="icon" className="h-10 w-10 shrink-0" onClick={() => setPassword(randomPassword(12))} title="تصادفی">
+              <Button variant="soft" size="icon" className="h-10 w-10 shrink-0" onClick={() => setPassword(randomPassword(12))} title="Random">
                 <Dices className="h-4 w-4" />
               </Button>
             </div>
@@ -503,7 +503,7 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
         </div>
 
         <div>
-          <p className="mb-1.5 text-[13px] font-medium text-ink/80">مدت اعتبار</p>
+          <p className="mb-1.5 text-[13px] font-medium text-ink/80">Duration</p>
           <div className="flex flex-wrap gap-2">
             {PRESETS.map((p) => (
               <button
@@ -521,14 +521,14 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
               onClick={() => setDays('custom')}
               className={cx('rounded-xl border px-3.5 py-2 text-sm transition', days === 'custom' ? 'border-plum-500 bg-plum-50 text-plum-700 font-semibold' : 'border-line hover:border-plum-200')}
             >
-              تاریخ دلخواه
+              Custom date
             </button>
           </div>
           {days === 'custom' && <Input type="date" className="mt-2 ltr" value={custom} onChange={(e) => setCustom(e.target.value)} />}
-          {typeof days === 'number' && days > 0 && <p className="mt-1.5 text-xs text-muted">تا {date(addDays(null, days))}</p>}
+          {typeof days === 'number' && days > 0 && <p className="mt-1.5 text-xs text-muted">until {date(addDays(null, days))}</p>}
         </div>
 
-        <Field label="حداکثر دستگاه هم‌زمان (WireGuard)">
+        <Field label="Max simultaneous devices (WireGuard)">
           <div className="flex items-center gap-2">
             {[1, 2, 3, 5, 10].map((n) => (
               <button
@@ -536,19 +536,19 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
                 onClick={() => setMaxDevices(n)}
                 className={cx('h-10 w-12 rounded-xl border text-sm num transition', maxDevices === n ? 'border-plum-500 bg-plum-50 text-plum-700 font-bold' : 'border-line hover:border-plum-200')}
               >
-                {fa(n)}
+                {num(n)}
               </button>
             ))}
           </div>
         </Field>
 
-        <Field label="یادداشت (اختیاری)">
-          <Textarea rows={2} placeholder="مثلاً نام مشتری یا شماره تماس" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Field label="Note (optional)">
+          <Textarea rows={2} placeholder="e.g. customer name or contact" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
 
         {nodes.length > 1 && (
           <div>
-            <p className="mb-1.5 text-[13px] font-medium text-ink/80">سرورها</p>
+            <p className="mb-1.5 text-[13px] font-medium text-ink/80">Servers</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {nodes.map((n) => (
                 <label key={n.id} className={cx('flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition', nodeIds.includes(n.id) ? 'border-plum-400 bg-plum-50/60' : 'border-line')}>
@@ -560,7 +560,7 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
                   />
                   <span className="text-lg">{flag(n.countryCode)}</span>
                   <span className="text-sm flex-1 truncate">{n.name}</span>
-                  {n.ok === false && <Badge tone="red">قطع</Badge>}
+                  {n.ok === false && <Badge tone="red">Offline</Badge>}
                 </label>
               ))}
             </div>

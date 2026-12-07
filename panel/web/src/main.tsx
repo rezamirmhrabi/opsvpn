@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import '@fontsource-variable/vazirmatn';
+import '@fontsource-variable/inter';
 import '@fontsource/poppins/700.css';
 import '@fontsource/poppins/800.css';
 import './index.css';

@@ -26,7 +26,7 @@ export default function Login({ onLogin }: { onLogin: (m: Me) => void }) {
         setNeedTotp(true);
         setTimeout(() => totpRef.current?.focus(), 50);
       } else {
-        setError(err instanceof Error ? err.message : 'خطا');
+        setError(err instanceof Error ? err.message : 'Error');
       }
     } finally {
       setLoading(false);
@@ -54,14 +54,14 @@ export default function Login({ onLogin }: { onLogin: (m: Me) => void }) {
               </div>
             </div>
           </div>
-          <h2 className="text-3xl font-extrabold leading-tight">مدیریت همه سرورها،<br />از یک جا.</h2>
+          <h2 className="text-3xl font-extrabold leading-tight">Every server,<br />one place.</h2>
           <p className="mt-4 max-w-md text-white/75 leading-8">
-            کاربران، اتصال‌های زنده، دستگاه‌ها و ترافیک همه نودهای OpsVPN را یکجا ببینید و کنترل کنید.
+            See and control users, live sessions, devices and traffic across all your OpsVPN nodes.
           </p>
         </div>
         <div className="relative flex gap-6 text-sm text-white/70">
-          <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> ورود دومرحله‌ای</span>
-          <span className="flex items-center gap-2"><Lock className="h-4 w-4" /> ارتباط رمزنگاری‌شده</span>
+          <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Two-factor sign-in</span>
+          <span className="flex items-center gap-2"><Lock className="h-4 w-4" /> Encrypted connection</span>
         </div>
       </div>
 
@@ -72,9 +72,9 @@ export default function Login({ onLogin }: { onLogin: (m: Me) => void }) {
           <div className="mb-10 lg:hidden flex justify-center">
             <Logo size="lg" />
           </div>
-          <h1 className="text-2xl font-extrabold">{needTotp ? 'تأیید دومرحله‌ای' : 'ورود به پنل'}</h1>
+          <h1 className="text-2xl font-extrabold">{needTotp ? 'Two-factor verification' : 'Sign in'}</h1>
           <p className="mt-2 text-sm text-muted">
-            {needTotp ? 'کد ۶ رقمی برنامه Authenticator را وارد کنید.' : 'برای ادامه وارد حساب مدیریت شوید.'}
+            {needTotp ? 'Enter the 6-digit code from your authenticator app.' : 'Sign in to your admin account to continue.'}
           </p>
 
           <div className="mt-8 space-y-4">
@@ -85,7 +85,7 @@ export default function Login({ onLogin }: { onLogin: (m: Me) => void }) {
                   <Input
                     autoFocus
                     autoComplete="username"
-                    placeholder="نام کاربری"
+                    placeholder="Username"
                     className="h-12 ps-10 ltr text-start"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
@@ -97,7 +97,7 @@ export default function Login({ onLogin }: { onLogin: (m: Me) => void }) {
                   <Input
                     type="password"
                     autoComplete="current-password"
-                    placeholder="رمز عبور"
+                    placeholder="Password"
                     className="h-12 ps-10"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -120,7 +120,7 @@ export default function Login({ onLogin }: { onLogin: (m: Me) => void }) {
             )}
             {error && <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-700 animate-fade-in">{error}</p>}
             <Button type="submit" loading={loading} className="h-12 w-full text-[15px]">
-              {needTotp ? 'تأیید و ورود' : 'ورود'}
+              {needTotp ? 'Verify and sign in' : 'Sign in'}
             </Button>
             {needTotp && (
               <Button
@@ -134,7 +134,7 @@ export default function Login({ onLogin }: { onLogin: (m: Me) => void }) {
                   setError('');
                 }}
               >
-                بازگشت
+                Back
               </Button>
             )}
           </div>

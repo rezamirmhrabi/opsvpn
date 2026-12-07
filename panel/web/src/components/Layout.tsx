@@ -15,13 +15,13 @@ import {
 import { Avatar, Button, cx, Logo } from './ui';
 
 const NAV = [
-  { to: '/', label: 'داشبورد', icon: LayoutDashboard, end: true },
-  { to: '/users', label: 'کاربران', icon: Users },
-  { to: '/sessions', label: 'اتصال‌های زنده', icon: Activity },
-  { to: '/devices', label: 'دستگاه‌ها', icon: Smartphone },
-  { to: '/servers', label: 'سرورها', icon: Server },
-  { to: '/audit', label: 'گزارش فعالیت', icon: ScrollText },
-  { to: '/settings', label: 'تنظیمات', icon: Settings },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/users', label: 'Users', icon: Users },
+  { to: '/sessions', label: 'Live sessions', icon: Activity },
+  { to: '/devices', label: 'Devices', icon: Smartphone },
+  { to: '/servers', label: 'Servers', icon: Server },
+  { to: '/audit', label: 'Activity log', icon: ScrollText },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
@@ -57,7 +57,7 @@ export function Layout({ user, onLogout, children }: { user: string; onLogout: (
     <div className="flex h-full flex-col gap-6 p-5">
       <div className="px-1 pt-1">
         <Logo />
-        <p className="mt-2 text-[11px] font-medium text-muted tracking-wide">پنل مدیریت</p>
+        <p className="mt-2 text-[11px] font-medium text-muted tracking-wide">Admin panel</p>
       </div>
       <Nav onNavigate={() => setOpen(false)} />
       <div className="mt-auto rounded-2xl bg-gradient-to-br from-plum-50 to-blush-100/60 p-3">
@@ -65,9 +65,9 @@ export function Layout({ user, onLogout, children }: { user: string; onLogout: (
           <Avatar name={user} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold ltr text-start">{user}</p>
-            <p className="text-[11px] text-muted">مدیر سیستم</p>
+            <p className="text-[11px] text-muted">Administrator</p>
           </div>
-          <Button variant="ghost" size="icon" onClick={onLogout} title="خروج">
+          <Button variant="ghost" size="icon" onClick={onLogout} title="Log out">
             <LogOut className="h-4 w-4" />
           </Button>
         </div>

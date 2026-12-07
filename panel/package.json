@@ -13,11 +13,11 @@
     "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit"
   },
   "dependencies": {
-    "fastify": "^5.1.0",
-    "@fastify/static": "^8.0.0"
+    "@fastify/static": "^8.0.0",
+    "fastify": "^5.1.0"
   },
   "devDependencies": {
-    "@fontsource-variable/vazirmatn": "^5.1.0",
+    "@fontsource-variable/inter": "^5.3.1",
     "@fontsource/poppins": "^5.1.0",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^22.9.0",

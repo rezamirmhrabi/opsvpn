@@ -10,7 +10,7 @@ import type { Me } from '../App';
 export default function SettingsPage({ me, onChange }: { me: Me; onChange: () => void }) {
   return (
     <div className="space-y-5 animate-fade-in">
-      <PageHeader title="تنظیمات" subtitle="امنیت حساب و مدیران پنل" />
+      <PageHeader title="Settings" subtitle="Account security and panel admins" />
       <div className="grid gap-5 xl:grid-cols-2">
         <PasswordCard />
         <TotpCard me={me} onChange={onChange} />
@@ -27,31 +27,31 @@ function PasswordCard() {
   const [repeat, setRepeat] = useState('');
   const [loading, setLoading] = useState(false);
   const submit = async () => {
-    if (next !== repeat) return toast('error', 'تکرار رمز یکسان نیست');
+    if (next !== repeat) return toast('error', 'Passwords do not match');
     setLoading(true);
     try {
       await post('/auth/password', { current, next });
-      toast('success', 'رمز عبور تغییر کرد');
+      toast('success', 'Password changed');
       setCurrent('');
       setNext('');
       setRepeat('');
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     } finally {
       setLoading(false);
     }
   };
   return (
     <Card>
-      <CardHeader icon={<KeyRound className="h-5 w-5" />} title="تغییر رمز عبور" subtitle="حداقل ۱۰ کاراکتر" />
+      <CardHeader icon={<KeyRound className="h-5 w-5" />} title="Change password" subtitle="At least 10 characters" />
       <div className="space-y-3 px-5 pb-5">
-        <Field label="رمز فعلی"><Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
+        <Field label="Current password"><Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="رمز جدید"><Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></Field>
-          <Field label="تکرار رمز جدید"><Input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} /></Field>
+          <Field label="New password"><Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></Field>
+          <Field label="Repeat new password"><Input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} /></Field>
         </div>
         <div className="flex justify-end">
-          <Button loading={loading} disabled={!current || next.length < 10} onClick={submit}>ذخیره رمز</Button>
+          <Button loading={loading} disabled={!current || next.length < 10} onClick={submit}>Save password</Button>
         </div>
       </div>
     </Card>
@@ -76,18 +76,18 @@ function TotpCard({ me, onChange }: { me: Me; onChange: () => void }) {
       setSetup(await post('/auth/totp/setup'));
       setCode('');
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     }
   };
   const enable = async () => {
     setLoading(true);
     try {
       await post('/auth/totp/enable', { code });
-      toast('success', 'ورود دومرحله‌ای فعال شد');
+      toast('success', 'Two-factor sign-in enabled');
       setSetup(null);
       onChange();
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     } finally {
       setLoading(false);
     }
@@ -96,12 +96,12 @@ function TotpCard({ me, onChange }: { me: Me; onChange: () => void }) {
     setLoading(true);
     try {
       await post('/auth/totp/disable', { password });
-      toast('success', 'ورود دومرحله‌ای غیرفعال شد');
+      toast('success', 'Two-factor sign-in disabled');
       setDisableOpen(false);
       setPassword('');
       onChange();
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     } finally {
       setLoading(false);
     }
@@ -111,15 +111,15 @@ function TotpCard({ me, onChange }: { me: Me; onChange: () => void }) {
     <Card>
       <CardHeader
         icon={<ShieldCheck className="h-5 w-5" />}
-        title="ورود دومرحله‌ای (2FA)"
-        subtitle="با Google Authenticator، Authy یا 1Password"
-        action={me.totpEnabled ? <Badge tone="green" dot>فعال</Badge> : <Badge tone="amber" dot>غیرفعال</Badge>}
+        title="Two-factor sign-in (2FA)"
+        subtitle="With Google Authenticator, Authy or 1Password"
+        action={me.totpEnabled ? <Badge tone="green" dot>Active</Badge> : <Badge tone="amber" dot>Disabled</Badge>}
       />
       <div className="px-5 pb-5">
         {me.totpEnabled ? (
           <div className="space-y-3">
-            <p className="text-sm text-ink/80 leading-7">حساب شما با کد یک‌بارمصرف محافظت می‌شود. برای غیرفعال‌سازی رمز عبور لازم است.</p>
-            <Button variant="secondary" icon={<ShieldOff className="h-4 w-4" />} onClick={() => setDisableOpen(true)}>غیرفعال‌سازی</Button>
+            <p className="text-sm text-ink/80 leading-7">Your account is protected with one-time codes. Your password is required to disable it.</p>
+            <Button variant="secondary" icon={<ShieldOff className="h-4 w-4" />} onClick={() => setDisableOpen(true)}>Disable</Button>
           </div>
         ) : setup ? (
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
@@ -127,33 +127,33 @@ function TotpCard({ me, onChange }: { me: Me; onChange: () => void }) {
               {qr ? <img src={qr} alt="QR" className="h-44 w-44" /> : <div className="h-44 w-44" />}
             </div>
             <div className="flex-1 space-y-3">
-              <p className="text-sm leading-7">۱. کد QR را با برنامه Authenticator اسکن کنید.<br />۲. کد ۶ رقمی را وارد کنید.</p>
+              <p className="text-sm leading-7">1. Scan the QR code with your authenticator app.<br />2. Enter the 6-digit code.</p>
               <div className="flex items-center gap-1 rounded-xl bg-canvas px-3 py-2">
                 <code className="ltr flex-1 truncate text-xs">{setup.secret}</code>
                 <CopyButton text={setup.secret} />
               </div>
               <div className="flex gap-2">
-                <Input inputMode="numeric" maxLength={6} placeholder="۰۰۰۰۰۰" className="ltr text-center tracking-[0.4em] font-brand" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-                <Button loading={loading} disabled={code.length !== 6} onClick={enable}>فعال‌سازی</Button>
+                <Input inputMode="numeric" maxLength={6} placeholder="000000" className="ltr text-center tracking-[0.4em] font-brand" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+                <Button loading={loading} disabled={code.length !== 6} onClick={enable}>Enable</Button>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setSetup(null)}>انصراف</Button>
+              <Button variant="ghost" size="sm" onClick={() => setSetup(null)}>Cancel</Button>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-ink/80 leading-7">برای امنیت بیشتر حتماً ورود دومرحله‌ای را فعال کنید؛ حتی اگر رمز لو برود، بدون گوشی شما کسی نمی‌تواند وارد شود.</p>
-            <Button icon={<ShieldCheck className="h-4 w-4" />} onClick={start}>راه‌اندازی 2FA</Button>
+            <p className="text-sm text-ink/80 leading-7">Turn on two-factor sign-in: even if your password leaks, nobody can sign in without your phone.</p>
+            <Button icon={<ShieldCheck className="h-4 w-4" />} onClick={start}>Set up 2FA</Button>
           </div>
         )}
       </div>
       <Modal
         open={disableOpen}
         onClose={() => setDisableOpen(false)}
-        title="غیرفعال‌سازی 2FA"
+        title="Disable 2FA"
         width="max-w-md"
-        footer={<><Button variant="secondary" onClick={() => setDisableOpen(false)}>انصراف</Button><Button variant="danger" loading={loading} onClick={disable}>غیرفعال‌سازی</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setDisableOpen(false)}>Cancel</Button><Button variant="danger" loading={loading} onClick={disable}>Disable</Button></>}
       >
-        <Field label="رمز عبور فعلی"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></Field>
+        <Field label="Current password"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></Field>
       </Modal>
     </Card>
   );
@@ -173,7 +173,7 @@ function AdminsCard({ me }: { me: Me }) {
       setCreated(await post('/admins', { username }));
       void reload(true);
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'خطا');
+      toast('error', e instanceof Error ? e.message : 'Error');
     } finally {
       setLoading(false);
     }
@@ -183,31 +183,31 @@ function AdminsCard({ me }: { me: Me }) {
     <Card>
       <CardHeader
         icon={<UserCog className="h-5 w-5" />}
-        title="مدیران پنل"
-        subtitle="هر مدیر دسترسی کامل دارد"
-        action={<Button size="sm" icon={<UserPlus className="h-4 w-4" />} onClick={() => { setOpen(true); setCreated(null); setUsername(''); }}>مدیر جدید</Button>}
+        title="Panel admins"
+        subtitle="Every admin has full access"
+        action={<Button size="sm" icon={<UserPlus className="h-4 w-4" />} onClick={() => { setOpen(true); setCreated(null); setUsername(''); }}>New admin</Button>}
       />
       <ul className="divide-y divide-line border-t border-line">
         {(data || []).map((a) => (
           <li key={a.username} className="flex items-center gap-3 px-5 py-3">
             <Avatar name={a.username} />
             <div className="flex-1 min-w-0">
-              <p className="font-semibold ltr text-start">{a.username} {a.username === me.username && <span className="text-xs text-muted font-normal">(شما)</span>}</p>
-              <p className="text-xs text-muted">از {date(a.createdAt)}</p>
+              <p className="font-semibold ltr text-start">{a.username} {a.username === me.username && <span className="text-xs text-muted font-normal">(you)</span>}</p>
+              <p className="text-xs text-muted">Since {date(a.createdAt)}</p>
             </div>
-            {a.totpEnabled ? <Badge tone="green">2FA</Badge> : <Badge tone="amber">بدون 2FA</Badge>}
+            {a.totpEnabled ? <Badge tone="green">2FA</Badge> : <Badge tone="amber">No 2FA</Badge>}
             {a.username !== me.username && (
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={async () => {
-                  if (!(await confirm({ title: `حذف ${a.username}`, text: 'دسترسی این مدیر فوراً قطع می‌شود.', confirm: 'حذف', danger: true }))) return;
+                  if (!(await confirm({ title: `Delete ${a.username}`, text: 'This admin loses access immediately.', confirm: 'Delete', danger: true }))) return;
                   try {
                     await del(`/admins/${encodeURIComponent(a.username)}`);
-                    toast('success', 'حذف شد');
+                    toast('success', 'Deleted');
                     void reload(true);
                   } catch (e) {
-                    toast('error', e instanceof Error ? e.message : 'خطا');
+                    toast('error', e instanceof Error ? e.message : 'Error');
                   }
                 }}
               >
@@ -220,13 +220,13 @@ function AdminsCard({ me }: { me: Me }) {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="مدیر جدید"
+        title="New admin"
         width="max-w-md"
-        footer={created ? <Button onClick={() => setOpen(false)}>بستن</Button> : <><Button variant="secondary" onClick={() => setOpen(false)}>انصراف</Button><Button loading={loading} onClick={create} disabled={username.length < 3}>ساخت</Button></>}
+        footer={created ? <Button onClick={() => setOpen(false)}>Close</Button> : <><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button loading={loading} onClick={create} disabled={username.length < 3}>Create</Button></>}
       >
         {created ? (
           <div className="space-y-3">
-            <p className="text-sm">این رمز فقط یک بار نمایش داده می‌شود:</p>
+            <p className="text-sm">This password is shown only once:</p>
             <div className="flex items-center justify-between rounded-xl bg-canvas px-4 py-3">
               <div>
                 <p className="text-xs text-muted ltr">{created.username}</p>
@@ -236,7 +236,7 @@ function AdminsCard({ me }: { me: Me }) {
             </div>
           </div>
         ) : (
-          <Field label="نام کاربری" hint="۳ تا ۳۲ کاراکتر انگلیسی؛ رمز قوی خودکار ساخته می‌شود">
+          <Field label="Username" hint="3–32 characters; a strong password is generated automatically">
             <Input className="ltr" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
           </Field>
         )}

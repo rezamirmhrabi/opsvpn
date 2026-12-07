@@ -2,31 +2,31 @@ import { useState } from 'react';
 import { CheckCircle2, RefreshCw, ScrollText, Search, XCircle } from 'lucide-react';
 import { get } from '../lib/api';
 import type { AuditEntry } from '../lib/types';
-import { ago, dateTime, fa } from '../lib/format';
+import { ago, dateTime, num } from '../lib/format';
 import { Avatar, Button, Card, Empty, ErrorBox, Input, PageLoader, useAsync } from '../components/ui';
 import { PageHeader } from '../components/Layout';
 
 const ACTIONS: Record<string, string> = {
-  login: 'ورود به پنل',
-  logout: 'خروج',
-  'password.change': 'تغییر رمز',
-  'totp.enable': 'فعال‌سازی ۲FA',
-  'totp.disable': 'غیرفعال‌سازی ۲FA',
-  'admin.create': 'ساخت مدیر',
-  'admin.delete': 'حذف مدیر',
-  'node.create': 'افزودن سرور',
-  'node.update': 'ویرایش سرور',
-  'node.delete': 'حذف سرور',
-  'servers.publish': 'انتشار لیست سرورها',
-  'user.create': 'ساخت کاربر',
-  'user.update': 'ویرایش کاربر',
-  'user.delete': 'حذف کاربر',
-  'user.kick': 'قطع اتصال کاربر',
+  login: 'Signed in',
+  logout: 'Signed out',
+  'password.change': 'Password change',
+  'totp.enable': '2FA enabled',
+  'totp.disable': '2FA disabled',
+  'admin.create': 'Admin created',
+  'admin.delete': 'Admin deleted',
+  'node.create': 'Server added',
+  'node.update': 'Server updated',
+  'node.delete': 'Server removed',
+  'servers.publish': 'Server list published',
+  'user.create': 'User created',
+  'user.update': 'User updated',
+  'user.delete': 'User deleted',
+  'user.kick': 'User disconnected',
 };
 
 function label(a: string) {
   if (ACTIONS[a]) return ACTIONS[a];
-  if (a.startsWith('node.delete /devices')) return 'حذف دستگاه';
+  if (a.startsWith('node.delete /devices')) return 'Device revoked';
   return a;
 }
 
@@ -42,24 +42,24 @@ export default function AuditPage() {
   return (
     <div className="space-y-5 animate-fade-in">
       <PageHeader
-        title="گزارش فعالیت"
-        subtitle="همه کارهای مدیران و تلاش‌های ورود"
-        actions={<Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => reload()}>بروزرسانی</Button>}
+        title="Activity log"
+        subtitle="Every admin action and sign-in attempt"
+        actions={<Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => reload()}>Refresh</Button>}
       />
       {error && <ErrorBox message={error} />}
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <Input className="ps-9" placeholder="جستجو…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input className="ps-9" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="accent-plum-600 h-4 w-4" checked={failedOnly} onChange={(e) => setFailedOnly(e.target.checked)} />
-            فقط ناموفق‌ها
+            Failed only
           </label>
         </div>
         {list.length === 0 ? (
-          <Empty icon={<ScrollText className="h-6 w-6" />} title="رویدادی ثبت نشده" />
+          <Empty icon={<ScrollText className="h-6 w-6" />} title="No events yet" />
         ) : (
           <ul className="divide-y divide-line">
             {list.map((e, i) => (
@@ -85,7 +85,7 @@ export default function AuditPage() {
           </ul>
         )}
       </Card>
-      {data && <p className="text-xs text-muted">{fa(list.length)} رویداد</p>}
+      {data && <p className="text-xs text-muted">{num(list.length)} events</p>}
     </div>
   );
 }
