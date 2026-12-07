@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import crypto from 'node:crypto';
+import * as crypto from 'node:crypto';
 import { DbService } from '../database/db.service';
 import { AgentClientService } from '../agent-client/agent-client.service';
 import { ServersService } from '../servers/servers.service';

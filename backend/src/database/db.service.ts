@@ -1,5 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Pool, QueryResultRow } from 'pg';
+import { requireEnv } from '../common/config';
 
 @Injectable()
 export class DbService implements OnModuleInit, OnModuleDestroy {
@@ -7,9 +8,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
 
   constructor() {
     this.pool = new Pool({
-      connectionString:
-        process.env.DATABASE_URL ||
-        'postgresql://opsvpn:opsvpn_pass@127.0.0.1:5432/opsvpn_control',
+      connectionString: requireEnv('DATABASE_URL'),
     });
   }
 
@@ -58,7 +57,9 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
       );
     `);
 
-    // Seed default Germany node on opsvpn.tech if servers table is empty
+    // Seed the first node only when an agent secret is configured; a node row
+    // with a placeholder secret would let anyone who guesses it act as the backend.
+    if (!process.env.SEED_PRIMARY_AGENT_SECRET) return;
     const existing = await this.pool.query<{ cnt: number }>(
       'SELECT COUNT(*)::int AS cnt FROM servers',
     );
@@ -77,8 +78,8 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
           'Frankfurt',
           domain,
           process.env.SEED_PRIMARY_IP || '0.0.0.0',
-          process.env.SEED_PRIMARY_AGENT_URL || `http://${domain}:9443`,
-          process.env.SEED_PRIMARY_AGENT_SECRET || 'replace-with-agent-secret',
+          process.env.SEED_PRIMARY_AGENT_URL || 'http://127.0.0.1:9443',
+          process.env.SEED_PRIMARY_AGENT_SECRET,
           '10.99.0.1',
           51820,
           1194,

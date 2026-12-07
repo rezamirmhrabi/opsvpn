@@ -42,7 +42,7 @@ Base URL: `https://api.opsvpn.com/api/v1`
       "presharedKey": "<base64-psk>",
       "endpoint": "us1.opsvpn.com:51820",
       "dns": "10.99.0.1",
-      "allowedIps": ["0.0.0.0/0"],
+      "allowedIps": ["0.0.0.0/0", "::/0"],
       "mtu": 1420,
       "persistentKeepalive": 25
     }

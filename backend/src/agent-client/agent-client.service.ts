@@ -37,14 +37,23 @@ export class AgentClientService {
     init: RequestInit = {},
   ): Promise<T> {
     const url = `${node.agent_url.replace(/\/+$/, '')}${path}`;
-    const res = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-OpsVPN-Agent-Secret': node.agent_secret,
-        ...(init.headers || {}),
-      },
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        ...init,
+        // A dead node must not hang API requests (e.g. the server list).
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-OpsVPN-Agent-Secret': node.agent_secret,
+          ...(init.headers || {}),
+        },
+      });
+    } catch (err) {
+      throw new BadGatewayException(
+        `Node agent unreachable: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
       throw new BadGatewayException(

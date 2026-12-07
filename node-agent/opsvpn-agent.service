@@ -12,5 +12,16 @@ ExecStart=/usr/bin/node /opt/opsvpn-node-agent/dist/main.js
 Restart=always
 RestartSec=3
 
+# Hardening: the agent needs root only for `wg` and /etc/wireguard.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/etc/wireguard /run
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
 [Install]
 WantedBy=multi-user.target

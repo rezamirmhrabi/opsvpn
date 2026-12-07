@@ -11,6 +11,7 @@ import {
 import { IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import { AuthService } from './auth.service';
 import { AuthUser, JwtAuthGuard } from '../common/jwt.guard';
+import { isValidAdminKey } from '../common/config';
 
 class LoginDto {
   @IsString()
@@ -66,8 +67,7 @@ export class AuthController {
     @Headers('x-admin-api-key') adminKey: string | undefined,
     @Body() dto: CreateUserDto,
   ) {
-    const expected = process.env.ADMIN_API_KEY || 'replace-with-admin-api-key';
-    if (!adminKey || adminKey !== expected) {
+    if (!isValidAdminKey(adminKey)) {
       throw new UnauthorizedException('Invalid admin API key');
     }
     return this.auth.createUserAndSyncRadius(
