@@ -54,6 +54,12 @@ NODE_CITY="${NODE_CITY:-$(old_env NODE_CITY)}";                    NODE_CITY="${
 WG_PRUNE_LEGACY_ORPHANS="${WG_PRUNE_LEGACY_ORPHANS:-$(old_env WG_PRUNE_LEGACY_ORPHANS)}"; WG_PRUNE_LEGACY_ORPHANS="${WG_PRUNE_LEGACY_ORPHANS:-0}"
 AGENT_SECRET="$(old_env AGENT_SECRET)"
 [[ ${#AGENT_SECRET} -ge 16 ]] || AGENT_SECRET="$(openssl rand -hex 32)"
+# Token the admin panel (panel/) uses to manage this node. Kept across re-runs;
+# rotate with: ROTATE_PANEL_TOKEN=1 bash opsvpn-enable-api.sh
+PANEL_TOKEN="$(old_env PANEL_TOKEN)"
+if [[ ${#PANEL_TOKEN} -lt 32 || "${ROTATE_PANEL_TOKEN:-0}" == 1 ]]; then PANEL_TOKEN="$(openssl rand -hex 32)"; fi
+# Optional: only accept panel requests from these IPs (comma separated), e.g. the panel server.
+PANEL_ALLOWED_IPS="${PANEL_ALLOWED_IPS-$(old_env PANEL_ALLOWED_IPS)}"
 
 echo "==> Node domain: $DOMAIN"
 
@@ -102,6 +108,8 @@ WG_PRUNE_LEGACY_ORPHANS=$WG_PRUNE_LEGACY_ORPHANS
 DNS_IP=10.99.0.1
 OVPN_CLIENTS_DIR=$BASE/clients
 RADIUS_DATABASE_URL=postgresql://radius:$DB_PASS@127.0.0.1:5432/radius
+PANEL_TOKEN=$PANEL_TOKEN
+PANEL_ALLOWED_IPS=$PANEL_ALLOWED_IPS
 EOF
 chmod 600 "$ENV_FILE.new"
 mv "$ENV_FILE.new" "$ENV_FILE"
@@ -130,6 +138,11 @@ echo ""
 if systemctl is-active --quiet opsvpn-agent.service; then
   echo "==> Done! OpsVPN App API & Firefox Proxy is live on https://$DOMAIN:$PROXY_PORT/api/v1"
   echo "==> Any user created via 'opsvpn-user add <user> <pass>' can now log in."
+  echo ""
+  echo "==> Admin panel connection for this node (Servers > Add server in the panel):"
+  echo "      URL   : https://$DOMAIN:$PROXY_PORT"
+  echo "      Token : $PANEL_TOKEN"
+  [[ -n "$PANEL_ALLOWED_IPS" ]] && echo "      Allowed panel IPs: $PANEL_ALLOWED_IPS"
 else
   echo "!! opsvpn-agent failed to start. Logs: journalctl -u opsvpn-agent -n 50"
 fi

@@ -7,6 +7,8 @@ Monorepo implementing the **OpsVPN** server installer, central control-plane API
 - `server/opsvpn-install.sh` — Fixed Ubuntu 24.04 LTS all-in-one VPS installer (FreeRADIUS + PostgreSQL, strongSwan IKEv2, WireGuard, OpenVPN UDP/TCP, ocserv AnyConnect, Unbound private DNS on `10.99.0.1`, nftables, Let's Encrypt).
 - `docs/PROTOCOL_CONTRACT.md` — Unified REST API & protocol specification.
 - `node-agent/` — Lightweight Fastify + TypeScript daemon running on each VPS to allocate `10.40.x.y/32` WireGuard peers, serve `.ovpn` profiles, and sync users into FreeRADIUS PostgreSQL.
+- `panel/` — Admin panel (Fastify API + React UI, Persian RTL, light theme): users, live sessions, WireGuard devices, traffic charts, multi-server management, 2FA and audit log. Installed on its own server with `panel/install.sh`.
+- `landing/` — Public landing page (static, three.js 3D hero, Persian/English). Installed with `landing/install.sh`.
 - `backend/` — Central NestJS + PostgreSQL control plane (JWT auth, server directory, device limit enforcement, WireGuard/IKEv2/OpenVPN/OpenConnect provisioning).
 - `clients/android/` — Kotlin + Jetpack Compose (`minSdk 26`) with `VpnEngine` abstraction (`WireGuardEngine`, `Ikev2Engine`, `OpenVpnEngine`, `OpenConnectEngine`), `EncryptedSharedPreferences`, Foreground Service, and Quick Settings Tile.
 - `clients/ios/` — SwiftUI + `NetworkExtension` (`project.yml` for XcodeGen), App Group shared Keychain, `CryptoKit` Curve25519 keypair generation, native `NEVPNProtocolIKEv2`, `WireGuardTunnelExtension`, `OpenVPNTunnelExtension`, and `OpenConnectTunnelExtension`.
@@ -28,7 +30,28 @@ Notes:
 - WireGuard peers made before this version are named `user-device`. The agent reports the ones that match no RADIUS user (`journalctl -u opsvpn-agent | grep Legacy`); delete them with `opsvpn-wg del <user> <device>`, or set `WG_PRUNE_LEGACY_ORPHANS=1` in `/opt/opsvpn-node-agent/.env`.
 - The browser proxy only connects to public addresses on ports `PROXY_ALLOWED_PORTS` (default `80,443,8080,8443`). Repeated wrong passwords return HTTP 429 for 15 minutes.
 
-### 2. Run Central Control Plane (`backend/`)
+`opsvpn-enable-api.sh` also prints a **panel URL and token** at the end (kept across re-runs; rotate with `ROTATE_PANEL_TOKEN=1`). To accept panel requests only from the panel server, set `PANEL_ALLOWED_IPS=<panel IP>` when running it.
+
+### 2. Admin panel (separate server, e.g. `opsvpn.live`)
+Point the domain's DNS at the panel server, then on that server:
+```bash
+git clone <repo> /root/opsvpn-src && cd /root/opsvpn-src
+DOMAIN=opsvpn.live EMAIL=admin@example.com bash panel/install.sh
+```
+- Installs Node 20 + Caddy (automatic HTTPS), runs the panel as the `opsvpn-panel` systemd service on `127.0.0.1:8080`, data in `/var/lib/opsvpn-panel`.
+- Prints the first admin password once. Log in, change it, and enable 2FA in **Settings**.
+- **Servers → Add server**: paste the URL (`https://<node-domain>:9444`) and token printed by `opsvpn-enable-api.sh`. Then **Publish list for apps** so every node serves the full location list.
+- Users are created with the same username/password on all selected servers; disable, expiry, device limit, kick and delete act on every server.
+- Reset an admin password: `opsvpn-panel-admin <user> [password]`. Update: `git pull && bash panel/install.sh` (data is kept).
+- Development: `cd panel && npm ci && npm run build && DATA_DIR=./data COOKIE_SECURE=0 node dist/server/main.js create-admin admin && DATA_DIR=./data COOKIE_SECURE=0 npm start`.
+
+### 3. Landing page (separate domain/server)
+```bash
+DOMAIN=opsvpn.com EMAIL=admin@example.com WWW=1 bash landing/install.sh
+```
+Edit `landing/src/config.ts` (download links, Telegram, prices, locations) and re-run to publish changes. It can share a server with the panel: each installer writes its own Caddy site under `/etc/caddy/sites/`.
+
+### 4. Run Central Control Plane (`backend/`, optional)
 ```bash
 cd backend
 cp .env.example .env   # fill JWT_SECRET, JWT_REFRESH_SECRET, ADMIN_API_KEY, POSTGRES_PASSWORD (openssl rand -hex 32)
@@ -37,8 +60,7 @@ npm ci && npm run build && set -a && . ./.env && set +a && npm start
 ```
 The API refuses to start while any secret is missing or still a placeholder.
 
-### 3. Build Clients
+### 5. Build Clients
 - **Android:** Open `clients/android/` in Android Studio (JDK 17, Android SDK 35). WireGuard and IKEv2 work out of the box; bundle `libovpn3.so` (`openvpn3` AAR) and `libopenconnect-jni.so` in `app/src/main/jniLibs/` to activate OpenVPN and Cisco AnyConnect natively.
 - **iOS:** Run `xcodegen generate` inside `clients/ios/` (requires Xcode + Apple Developer NetworkExtension & App Groups provisioning profile). WireGuard (`WireGuardKit`) and native IKEv2 work out of the box; link `OpenVPNAdapter` and `libopenconnect.xcframework` for OpenVPN / AnyConnect extensions.
 - **Windows:** Open `clients/windows/OpsVPN.sln` in Visual Studio 2022 (`.NET 8 SDK`). Install `OpsVPN.Service` as a Windows Service (`sc.exe create OpsVPNService binPath=...`) and place `wireguard.exe`, `openvpn.exe`, and `openconnect.exe` in `Drivers\` (or system PATH).
-# opsvpn

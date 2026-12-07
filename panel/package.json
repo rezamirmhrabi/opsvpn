@@ -1,0 +1,38 @@
+{
+  "name": "opsvpn-panel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpsVPN admin panel (Fastify API + React UI)",
+  "type": "module",
+  "scripts": {
+    "dev:web": "vite --config web/vite.config.ts",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build:server": "tsc -p server/tsconfig.json",
+    "build": "npm run build:server && npm run build:web",
+    "start": "node dist/server/main.js",
+    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "fastify": "^5.1.0",
+    "@fastify/static": "^8.0.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/vazirmatn": "^5.1.0",
+    "@fontsource/poppins": "^5.1.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.9.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "lucide-react": "^0.460.0",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "recharts": "^2.13.3",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.0"
+  }
+}

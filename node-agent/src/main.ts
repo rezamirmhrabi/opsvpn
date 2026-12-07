@@ -10,6 +10,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import os from 'node:os';
 import { Pool } from 'pg';
+import { AGENT_VERSION, createAdmin } from './admin';
 
 const execFileAsync = promisify(execFile);
 
@@ -41,6 +42,13 @@ const NODE_ID = process.env.NODE_ID || 'de1';
 const NODE_NAME = process.env.NODE_NAME || 'Germany - Frankfurt';
 const NODE_COUNTRY = process.env.NODE_COUNTRY || 'DE';
 const NODE_CITY = process.env.NODE_CITY || 'Frankfurt';
+// Admin API for the OpsVPN panel (https://<node>:PROXY_PORT/admin/v1). Empty = disabled.
+const PANEL_TOKEN = process.env.PANEL_TOKEN || '';
+const PANEL_ALLOWED_IPS = (process.env.PANEL_ALLOWED_IPS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const TRAFFIC_SAMPLE_SEC = Math.max(60, Number(process.env.TRAFFIC_SAMPLE_SEC || 300));
 const RADIUS_PG_URL =
   process.env.RADIUS_DATABASE_URL ||
   'postgresql://radius:changeme@127.0.0.1:5432/radius';
@@ -289,6 +297,8 @@ async function loadRadiusUser(username: string): Promise<RadiusUser | null> {
   );
   const passRow = res.rows.find((r) => r.attribute === 'Cleartext-Password');
   if (!passRow) return null;
+  // Disabled or expired accounts (set from the panel) cannot log in or use tokens.
+  if (await admin.isInactive(username)) return null;
   const maxRow = res.rows.find((r) => r.attribute === 'Simultaneous-Use');
   const maxDevices = maxRow ? Math.max(1, Number(maxRow.value) || 5) : 5;
   return { password: passRow.value, maxDevices };
@@ -488,8 +498,10 @@ async function removeAllWgPeersOfUser(username: string, remainingUsers: Set<stri
 async function reconcileWgPeers(): Promise<void> {
   if (!fsSync.existsSync(WG_CONF)) return;
   let users: Set<string>;
+  let activeUsers: Set<string>;
   try {
     users = await listRadiusUsernames();
+    activeUsers = await admin.listActiveUsernames();
   } catch (err) {
     app.log.warn({ err }, 'WireGuard reconcile skipped: RADIUS DB unavailable');
     return;
@@ -502,7 +514,7 @@ async function reconcileWgPeers(): Promise<void> {
     for (const label of listPeerLabels(conf)) {
       const parsed = parseV2Label(label);
       if (parsed) {
-        if (!users.has(parsed.username)) {
+        if (!activeUsers.has(parsed.username)) {
           updated = removePeerBlock(updated, label);
           removed.push(label);
         }
@@ -518,7 +530,7 @@ async function reconcileWgPeers(): Promise<void> {
     if (removed.length) {
       await writeWgConf(updated);
       await reloadWireGuard();
-      app.log.info({ removed }, 'Revoked WireGuard peers of deleted users');
+      app.log.info({ removed }, 'Revoked WireGuard peers of deleted, disabled or expired users');
     }
     if (orphanLegacy.length) {
       const key = orphanLegacy.join(',');
@@ -539,6 +551,31 @@ let lastOrphanReport = '';
 // ----------------------------------------------------------------------------
 
 const app = Fastify({ logger: true, bodyLimit: MAX_BODY_BYTES });
+
+const admin = createAdmin({
+  pool,
+  log: app.log,
+  domain: DOMAIN,
+  wgIf: WG_IF,
+  wgConf: WG_CONF,
+  serversJsonPath: SERVERS_JSON_PATH,
+  panelToken: PANEL_TOKEN,
+  panelAllowedIps: PANEL_ALLOWED_IPS,
+  wgMutex,
+  listPeerLabels,
+  parseV2Label,
+  removePeerBlock,
+  writeWgConf,
+  reloadWireGuard,
+  removeAllWgPeersOfUser,
+  listRadiusUsernames,
+  reconcileWgPeers,
+  readJsonBody,
+  sendJson,
+  clientIp,
+  ipLimiter,
+  HttpError,
+});
 
 app.addHook('onRequest', async (req, reply) => {
   const secret = req.headers['x-opsvpn-agent-secret'];
@@ -581,6 +618,7 @@ app.get('/agent/v1/health', async () => {
   return {
     status: 'ok',
     domain: DOMAIN,
+    version: AGENT_VERSION,
     wgPeers,
     radiusOnline,
     load1m: Number(loadAvg.toFixed(2)),
@@ -1238,6 +1276,7 @@ function startHttpsConnectProxy() {
         await handleHttpForward(req, res);
         return;
       }
+      if (await admin.handle(req, res)) return;
       const handled = await handlePublicClientApi(req, res);
       if (handled) return;
     } catch (err) {
@@ -1328,11 +1367,28 @@ function startHttpsConnectProxy() {
 
 startHttpsConnectProxy();
 
-const runReconcile = () => {
-  reconcileWgPeers().catch((err) => app.log.error({ err }, 'WireGuard reconcile failed'));
+const runReconcile = async () => {
+  await admin.enforceUserStates().catch((err) => app.log.error({ err }, 'User state enforcement failed'));
+  await reconcileWgPeers().catch((err) => app.log.error({ err }, 'WireGuard reconcile failed'));
 };
-setTimeout(runReconcile, 5_000).unref();
-setInterval(runReconcile, WG_RECONCILE_SEC * 1000).unref();
+const runTrafficSample = () => {
+  admin.sampleWireGuardTraffic().catch((err) => app.log.error({ err }, 'WireGuard traffic sampling failed'));
+};
+
+async function initSchema(attempt = 1): Promise<void> {
+  try {
+    await admin.ensureSchema();
+  } catch (err) {
+    app.log.error({ err }, `Creating OpsVPN tables failed (attempt ${attempt}), retrying in 30 s`);
+    setTimeout(() => void initSchema(attempt + 1), 30_000).unref();
+  }
+}
+
+void initSchema();
+setTimeout(() => void runReconcile(), 5_000).unref();
+setInterval(() => void runReconcile(), WG_RECONCILE_SEC * 1000).unref();
+setTimeout(runTrafficSample, 10_000).unref();
+setInterval(runTrafficSample, TRAFFIC_SAMPLE_SEC * 1000).unref();
 
 app.listen({ port: PORT, host: HOST }).catch((err) => {
   app.log.error(err);
