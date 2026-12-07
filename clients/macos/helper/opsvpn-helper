@@ -1,0 +1,199 @@
+#!/bin/bash
+# =============================================================================
+# OpsVPN privileged helper (macOS)
+#
+# Installed by the OpsVPN pkg as root:wheel 0755 at
+#   /Library/PrivilegedHelperTools/com.opsvpn.helper
+# and allowed in /etc/sudoers.d/com.opsvpn WITHOUT a password, so the app can
+# bring tunnels up and down without asking for the admin password every time.
+#
+# Because it runs as root without a password it only does a FIXED set of VPN
+# actions, validates every argument, never runs a script it was given, and
+# only executes binaries from the root-owned directory below (never Homebrew
+# or the app bundle, which the user can modify).
+#
+#   helper status
+#   helper wg-up                      < wg config (Interface/Peer keys only)
+#   helper ovpn-up [dns-ip]           < "username\npassword\n" + .ovpn profile
+#   helper oc-up <https-url> <user>   < password
+#   helper down                       stop every OpsVPN tunnel, restore DNS, kill switch off
+#   helper ks-on <server-ipv4>        pf kill switch: only the VPN server + tunnels
+#   helper ks-off
+# =============================================================================
+set -u
+umask 077
+
+BIN="/Library/Application Support/OpsVPN/bin"
+RUN="/var/run/opsvpn"
+export PATH="$BIN:/usr/bin:/bin:/usr/sbin:/sbin"
+mkdir -p "$RUN" && chmod 700 "$RUN"
+
+die() { echo "$*" >&2; exit 1; }
+need() { [ -x "$BIN/$1" ] || die "$1 is not installed. Reinstall OpsVPN."; }
+is_ipv4() { echo "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
+
+# ------------------------------------------------------------------ DNS
+dns_set() {
+  local dns="$1" svc
+  [ -f "$RUN/dns.backup" ] || {
+    networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while IFS= read -r svc; do
+      cur="$(networksetup -getdnsservers "$svc" 2>/dev/null | tr '\n' ' ')"
+      case "$cur" in *"aren't any"*|"") cur="Empty" ;; esac
+      printf '%s\t%s\n' "$svc" "$cur"
+    done > "$RUN/dns.backup"
+  }
+  networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while IFS= read -r svc; do
+    networksetup -setdnsservers "$svc" "$dns" >/dev/null 2>&1 || true
+  done
+  dscacheutil -flushcache 2>/dev/null; killall -HUP mDNSResponder 2>/dev/null || true
+}
+
+dns_restore() {
+  [ -f "$RUN/dns.backup" ] || return 0
+  while IFS="$(printf '\t')" read -r svc servers; do
+    # shellcheck disable=SC2086
+    networksetup -setdnsservers "$svc" $servers >/dev/null 2>&1 || true
+  done < "$RUN/dns.backup"
+  rm -f "$RUN/dns.backup"
+  dscacheutil -flushcache 2>/dev/null; killall -HUP mDNSResponder 2>/dev/null || true
+}
+
+# ------------------------------------------------------------ WireGuard
+wg_up() {
+  need wg-quick; need wg; need wireguard-go; need bash
+  local conf="$RUN/opsvpn.conf" line key
+  : > "$conf"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      ""|"[Interface]"|"[Peer]") ;;
+      *)
+        key="$(echo "${line%%=*}" | tr -d ' \t')"
+        case "$key" in
+          PrivateKey|Address|DNS|MTU|PublicKey|PresharedKey|Endpoint|AllowedIPs|PersistentKeepalive) ;;
+          *) rm -f "$conf"; die "Refused WireGuard option: $key" ;;
+        esac
+        ;;
+    esac
+    printf '%s\n' "$line" >> "$conf"
+  done
+  "$BIN/bash" "$BIN/wg-quick" down "$conf" >/dev/null 2>&1 || true
+  "$BIN/bash" "$BIN/wg-quick" up "$conf" 2>&1 || die "WireGuard failed to start"
+}
+
+wg_down() {
+  [ -f "$RUN/opsvpn.conf" ] && [ -x "$BIN/wg-quick" ] && "$BIN/bash" "$BIN/wg-quick" down "$RUN/opsvpn.conf" >/dev/null 2>&1
+  rm -f "$RUN/opsvpn.conf"
+}
+
+# -------------------------------------------------------------- OpenVPN
+ovpn_up() {
+  need openvpn
+  local dns="${1:-}" user pass line directive
+  IFS= read -r user || die "missing username"
+  IFS= read -r pass || die "missing password"
+  [ -n "$user" ] && [ -n "$pass" ] || die "missing credentials"
+  printf '%s\n%s\n' "$user" "$pass" > "$RUN/ovpn-auth"
+  : > "$RUN/client.ovpn"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    directive="$(echo "$line" | sed -E 's/^[[:space:]]*-{0,2}([A-Za-z0-9_-]+).*/\1/' | tr 'A-Z' 'a-z')"
+    case "$directive" in
+      up|down|route-up|route-pre-down|ipchange|tls-verify|client-connect|client-disconnect|learn-address|\
+      auth-user-pass-verify|plugin|script-security|iproute|config|cd|chroot|log|log-append|writepid|status|\
+      management|daemon|askpass|auth-user-pass|setenv|setenv-safe|up-delay|tmp-dir|echo)
+        continue ;;
+    esac
+    printf '%s\n' "$line" >> "$RUN/client.ovpn"
+  done
+  ovpn_stop
+  : > "$RUN/openvpn.log"
+  # --script-security 1 after --config: the profile can never run scripts as root.
+  "$BIN/openvpn" --config "$RUN/client.ovpn" --auth-user-pass "$RUN/ovpn-auth" --script-security 1 \
+    --auth-nocache --writepid "$RUN/openvpn.pid" --log "$RUN/openvpn.log" --daemon || die "OpenVPN failed to start"
+  for _ in $(seq 1 40); do
+    if grep -q "Initialization Sequence Completed" "$RUN/openvpn.log" 2>/dev/null; then
+      if [ -n "$dns" ] && is_ipv4 "$dns"; then dns_set "$dns"; fi
+      return 0
+    fi
+    if grep -qE "AUTH_FAILED|Exiting due to fatal error" "$RUN/openvpn.log" 2>/dev/null; then
+      ovpn_stop
+      grep -q AUTH_FAILED "$RUN/openvpn.log" && die "OpenVPN: wrong username or password"
+      die "OpenVPN: $(grep -E 'fatal|ERROR' "$RUN/openvpn.log" | tail -n 1)"
+    fi
+    sleep 0.5
+  done
+  ovpn_stop
+  die "OpenVPN: no response from the server (timeout)"
+}
+
+ovpn_stop() {
+  if [ -f "$RUN/openvpn.pid" ]; then
+    kill "$(cat "$RUN/openvpn.pid")" >/dev/null 2>&1 || true
+    rm -f "$RUN/openvpn.pid"
+  fi
+  rm -f "$RUN/ovpn-auth"
+}
+
+# ---------------------------------------------------------- OpenConnect
+oc_up() {
+  need openconnect
+  local url="${1:-}" user="${2:-}" pass script=()
+  echo "$url" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._/-]*)?$' || die "Invalid server URL"
+  echo "$user" | grep -Eq '^[A-Za-z0-9._@-]{1,64}$' || die "Invalid username"
+  IFS= read -r pass || die "missing password"
+  oc_stop
+  [ -x "$BIN/vpnc-script" ] && script=(--script "$BIN/vpnc-script")
+  printf '%s\n' "$pass" | "$BIN/openconnect" --protocol=anyconnect --background --non-inter \
+    --pid-file="$RUN/openconnect.pid" --user="$user" --passwd-on-stdin ${script[@]+"${script[@]}"} "$url" \
+    >"$RUN/openconnect.log" 2>&1 || die "AnyConnect: $(tail -n 1 "$RUN/openconnect.log")"
+}
+
+oc_stop() {
+  if [ -f "$RUN/openconnect.pid" ]; then
+    kill "$(cat "$RUN/openconnect.pid")" >/dev/null 2>&1 || true
+    rm -f "$RUN/openconnect.pid"
+  fi
+}
+
+# ---------------------------------------------------------- kill switch
+# Rules go in an anchor under com.apple/, which the stock /etc/pf.conf evaluates.
+ANCHOR="com.apple/250.OpsVPN"
+ks_on() {
+  local ip="${1:-}"
+  is_ipv4 "$ip" || die "Invalid server IP"
+  local utuns=""
+  for i in $(seq 0 15); do utuns="$utuns utun$i"; done
+  cat > "$RUN/pf.rules" <<EOF
+pass quick on lo0 all
+pass out quick inet proto udp from any port 68 to any port 67
+pass out quick inet to $ip
+pass quick on { $utuns ipsec0 ppp0 } all
+block drop out quick inet all
+block drop out quick inet6 all
+EOF
+  pfctl -a "$ANCHOR" -f "$RUN/pf.rules" >/dev/null 2>&1 || die "Kill switch: pf rules failed"
+  if [ ! -f "$RUN/pf.token" ]; then
+    pfctl -E 2>&1 | sed -n 's/^Token : //p' > "$RUN/pf.token"
+  fi
+}
+
+ks_off() {
+  pfctl -a "$ANCHOR" -F all >/dev/null 2>&1 || true
+  if [ -s "$RUN/pf.token" ]; then pfctl -X "$(cat "$RUN/pf.token")" >/dev/null 2>&1 || true; fi
+  rm -f "$RUN/pf.token" "$RUN/pf.rules"
+}
+
+# ----------------------------------------------------------------- main
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  status) echo "ok" ;;
+  wg-up) wg_up ;;
+  ovpn-up) ovpn_up "${1:-}" ;;
+  oc-up) oc_up "${1:-}" "${2:-}" ;;
+  down) wg_down; ovpn_stop; oc_stop; dns_restore; ks_off ;;
+  ks-on) ks_on "${1:-}" ;;
+  ks-off) ks_off ;;
+  *) die "usage: $(basename "$0") status|wg-up|ovpn-up|oc-up|down|ks-on|ks-off" ;;
+esac

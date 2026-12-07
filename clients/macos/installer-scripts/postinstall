@@ -1,4 +1,11 @@
 #!/bin/bash
+# OpsVPN pkg postinstall (runs as root).
+#  1. Copies the VPN tools bundled in the app (wireguard-go, wg, wg-quick,
+#     bash, openvpn, openconnect + their libraries) to a root-owned folder.
+#  2. Installs the privileged helper and a sudoers rule for it, so connecting
+#     never asks for the admin password again.
+#  3. Only if a tool was NOT bundled and Homebrew exists: installs it with brew
+#     in the background (that fallback still asks for the password on connect).
 set -u
 
 LOG_FILE="/var/log/opsvpn-installer.log"
@@ -7,39 +14,67 @@ echo "=== OpsVPN postinstall started at $(date) ==="
 
 APP_PATH="/Applications/OpsVPN.app"
 DRIVERS_DIR="$APP_PATH/Contents/Resources/Drivers"
+SUPPORT="/Library/Application Support/OpsVPN"
+BIN="$SUPPORT/bin"
+HELPER_SRC="$APP_PATH/Contents/Resources/opsvpn-helper"
+HELPER="/Library/PrivilegedHelperTools/com.opsvpn.helper"
+SUDOERS="/etc/sudoers.d/com.opsvpn"
 CONSOLE_USER="$(stat -f "%Su" /dev/console 2>/dev/null || echo "")"
 
-# Clear quarantine flags and ensure bundled drivers (if present) are executable
 xattr -rd com.apple.quarantine "$APP_PATH" >/dev/null 2>&1 || true
-if [ -d "$DRIVERS_DIR" ]; then
-  chmod +x "$DRIVERS_DIR"/* >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------- 1. VPN tools
+mkdir -p "$BIN"
+if [ -d "$DRIVERS_DIR" ] && [ -n "$(ls -A "$DRIVERS_DIR" 2>/dev/null)" ]; then
+  rm -rf "$BIN"
+  mkdir -p "$BIN"
+  cp -R "$DRIVERS_DIR/." "$BIN/"
+  echo "Installed bundled tools: $(ls "$BIN" | tr '\n' ' ')"
+fi
+chown -R root:wheel "$SUPPORT"
+chmod -R go-w "$SUPPORT"
+chmod 755 "$SUPPORT" "$BIN"
+find "$BIN" -type f -perm +111 -exec xattr -d com.apple.quarantine {} \; 2>/dev/null || true
+
+# ------------------------------------------- 2. helper + passwordless sudo
+if [ -f "$HELPER_SRC" ]; then
+  mkdir -p /Library/PrivilegedHelperTools
+  install -o root -g wheel -m 0755 "$HELPER_SRC" "$HELPER"
+  TMP="$(mktemp)"
+  {
+    echo "# Installed by OpsVPN: run the OpsVPN helper (fixed VPN actions only) without a password."
+    echo "%admin ALL=(root) NOPASSWD: $HELPER"
+    if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
+      echo "$CONSOLE_USER ALL=(root) NOPASSWD: $HELPER"
+    fi
+  } > "$TMP"
+  if visudo -cf "$TMP" >/dev/null 2>&1; then
+    install -o root -g wheel -m 0440 "$TMP" "$SUDOERS"
+    echo "Helper and sudoers rule installed."
+  else
+    echo "WARNING: sudoers rule failed validation; the app will ask for the password."
+  fi
+  rm -f "$TMP"
 fi
 
-# Locate Homebrew (Apple Silicon default: /opt/homebrew/bin/brew, Intel: /usr/local/bin/brew)
+# ------------------------------------------------ 3. Homebrew fallback only
+have() { [ -x "$BIN/$1" ]; }
 BREW_BIN=""
 for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  if [ -x "$candidate" ]; then
-    BREW_BIN="$candidate"
-    break
-  fi
+  [ -x "$candidate" ] && BREW_BIN="$candidate" && break
 done
-
-# Run missing Homebrew protocol installs detached so macOS installd never hits its 600s script timeout
-if [ -n "$BREW_BIN" ] && [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
-  PKGS=""
-  [ -x "$DRIVERS_DIR/wg-quick" ]    || [ -x /opt/homebrew/bin/wg-quick ]    || [ -x /usr/local/bin/wg-quick ]    || PKGS="$PKGS wireguard-tools"
-  [ -x "$DRIVERS_DIR/openvpn" ]     || [ -x /opt/homebrew/sbin/openvpn ]    || [ -x /opt/homebrew/bin/openvpn ]    || [ -x /usr/local/sbin/openvpn ] || PKGS="$PKGS openvpn"
-  [ -x "$DRIVERS_DIR/openconnect" ] || [ -x /opt/homebrew/bin/openconnect ] || [ -x /usr/local/bin/openconnect ] || PKGS="$PKGS openconnect"
-
-  if [ -n "$PKGS" ]; then
-    echo "Launching background protocol setup via $BREW_BIN:$PKGS (log: /var/log/opsvpn-brew-setup.log)"
-    nohup su - "$CONSOLE_USER" -c "HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 $BREW_BIN install$PKGS" \
-      >/var/log/opsvpn-brew-setup.log 2>&1 </dev/null &
-  else
-    echo "All protocol binaries already present."
-  fi
+PKGS=""
+have wg-quick || PKGS="$PKGS wireguard-tools"
+have openvpn || PKGS="$PKGS openvpn"
+have openconnect || PKGS="$PKGS openconnect"
+if [ -z "$PKGS" ]; then
+  echo "All protocol tools are bundled."
+elif [ -n "$BREW_BIN" ] && [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
+  echo "Not bundled:$PKGS — installing with Homebrew in the background (log: /var/log/opsvpn-brew-setup.log)"
+  nohup su - "$CONSOLE_USER" -c "HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 $BREW_BIN install$PKGS" \
+    >/var/log/opsvpn-brew-setup.log 2>&1 </dev/null &
 else
-  echo "Homebrew not found; native IKEv2 is active immediately, and WireGuard/OpenVPN/OpenConnect can be installed via Settings -> Copy Homebrew Command."
+  echo "Not bundled:$PKGS and Homebrew is missing. IKEv2 works; rebuild the pkg with bundled tools for the rest."
 fi
 
 echo "=== OpsVPN postinstall finished at $(date) ==="

@@ -57,16 +57,60 @@ case "$ARCH_MODE" in
     ;;
 esac
 
-cp "$DIR/../firefox-extension/icons/opsvpn-logo.svg" "$APP_BUNDLE/Contents/Resources/opsvpn-logo.svg"
+cp "$DIR/../browser-extension/src/icons/opsvpn-logo.svg" "$APP_BUNDLE/Contents/Resources/opsvpn-logo.svg"
 if [[ -f "$DIR/Assets/AppIcon.icns" ]]; then
   cp "$DIR/Assets/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 fi
 
-# Bundle any pre-placed protocol binaries from clients/macos/Drivers/
+# Privileged helper (installed by the pkg postinstall with a passwordless sudo rule)
+cp "$DIR/helper/opsvpn-helper" "$APP_BUNDLE/Contents/Resources/opsvpn-helper"
+chmod 755 "$APP_BUNDLE/Contents/Resources/opsvpn-helper"
+
+# ------------------------------------------------------------------ Drivers
+# The pkg must work on Macs WITHOUT Homebrew, so the VPN tools are bundled.
+# 1) Anything you put in clients/macos/Drivers/ is copied as is.
+# 2) Otherwise (BUNDLE_BREW=1, the default) the tools are taken from THIS
+#    build Mac's Homebrew and made self-contained with dylibbundler:
+#      brew install wireguard-tools wireguard-go bash openvpn openconnect vpnc-scripts dylibbundler
+#    Binaries match the build Mac's CPU (Apple Silicon build → arm64 pkg).
+DRV="$APP_BUNDLE/Contents/Resources/Drivers"
 if [[ -d "$DIR/Drivers" ]] && [[ -n "$(ls -A "$DIR/Drivers" 2>/dev/null || true)" ]]; then
-  cp -R "$DIR/Drivers/"* "$APP_BUNDLE/Contents/Resources/Drivers/"
-  chmod +x "$APP_BUNDLE/Contents/Resources/Drivers/"* 2>/dev/null || true
+  cp -R "$DIR/Drivers/"* "$DRV/"
+elif [[ "${BUNDLE_BREW:-1}" == "1" ]] && command -v brew >/dev/null 2>&1; then
+  BREW_PREFIX="$(brew --prefix)"
+  echo "==> Bundling VPN tools from Homebrew ($BREW_PREFIX)"
+  command -v dylibbundler >/dev/null 2>&1 || brew install dylibbundler
+  missing=()
+  for tool in wg wg-quick wireguard-go bash openvpn openconnect; do
+    src=""
+    for d in "$BREW_PREFIX/bin" "$BREW_PREFIX/sbin"; do
+      [[ -x "$d/$tool" ]] && src="$(readlink -f "$d/$tool" 2>/dev/null || echo "$d/$tool")" && break
+    done
+    if [[ -z "$src" ]]; then missing+=("$tool"); continue; fi
+    cp "$src" "$DRV/$tool"
+    chmod 755 "$DRV/$tool"
+  done
+  for vs in "$BREW_PREFIX/etc/vpnc/vpnc-script" "$BREW_PREFIX/etc/vpnc-script"; do
+    [[ -f "$vs" ]] && cp "$vs" "$DRV/vpnc-script" && chmod 755 "$DRV/vpnc-script" && break
+  done
+  # Copy each Mach-O's Homebrew libraries into Drivers/lib and point it there.
+  mkdir -p "$DRV/lib"
+  for f in "$DRV"/*; do
+    [[ -f "$f" ]] || continue
+    if file "$f" | grep -q "Mach-O"; then
+      dylibbundler -of -b -x "$f" -d "$DRV/lib" -p "@executable_path/lib/" >/dev/null
+    fi
+  done
+  # Modified binaries must be re-signed or Apple Silicon refuses to run them.
+  find "$DRV" -type f \( -perm -u+x -o -name '*.dylib' \) -exec codesign --force --sign - {} \; >/dev/null 2>&1 || true
+  if (( ${#missing[@]} )); then
+    echo "WARNING: not bundled (brew install them and rebuild): ${missing[*]}"
+  fi
+  echo "==> Bundled: $(ls "$DRV" | tr '\n' ' ')"
+else
+  echo "WARNING: no VPN tools bundled (no clients/macos/Drivers and no Homebrew). Only IKEv2 will work out of the box."
 fi
+chmod +x "$DRV/"* 2>/dev/null || true
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -90,7 +134,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>

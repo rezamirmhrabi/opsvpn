@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>OpsVPN</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <!-- Sign in / create account -->
+  <main id="auth" class="view hidden">
+    <div class="hero">
+      <img src="icons/opsvpn-logo.svg" class="hero-logo" alt="" />
+      <h1 id="auth-title">Welcome back</h1>
+      <p id="auth-sub" class="muted">Sign in with your OpsVPN account.</p>
+    </div>
+    <form id="auth-form" class="stack" autocomplete="on">
+      <input id="username" class="input" placeholder="Username" autocomplete="username" spellcheck="false" required />
+      <input id="password" class="input" type="password" placeholder="Password" autocomplete="current-password" required />
+      <input id="repeat" class="input hidden" type="password" placeholder="Repeat password" autocomplete="new-password" />
+      <div id="auth-error" class="error hidden"></div>
+      <button id="auth-submit" class="btn" type="submit">Sign in</button>
+    </form>
+    <p class="switch muted"><span id="switch-text">New to OpsVPN?</span> <a href="#" id="switch-link">Create account</a></p>
+  </main>
+
+  <!-- Connected / disconnected -->
+  <main id="main" class="view hidden">
+    <header class="top">
+      <div class="brand"><img src="icons/opsvpn-logo.svg" alt="" /><span>OpsVPN</span></div>
+      <span id="pill" class="pill">Not protected</span>
+    </header>
+
+    <section class="center">
+      <h2 id="headline">You are not protected</h2>
+      <p id="subline" class="muted">Browser traffic is not encrypted</p>
+      <div id="orb" class="orb">
+        <span class="ring"></span>
+        <button id="power" class="power" type="button" title="Connect">
+          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+        </button>
+      </div>
+      <p id="hint" class="muted small">Tap to connect</p>
+      <div id="main-error" class="error hidden"></div>
+    </section>
+
+    <section class="card">
+      <button id="loc-btn" class="loc" type="button">
+        <span id="loc-flag" class="flag">🌐</span>
+        <span class="loc-text"><strong id="loc-name">Fastest location</strong><small id="loc-sub" class="muted">Auto</small></span>
+        <span class="change">Change</span>
+      </button>
+    </section>
+
+    <section class="card toggles">
+      <label class="row"><span><strong>Block WebRTC leaks</strong><small class="muted">Hide your real IP from websites</small></span><input id="webrtc" type="checkbox" class="switch-input" /></label>
+      <label class="row"><span><strong>Bypass local network</strong><small class="muted">localhost, router and LAN stay direct</small></span><input id="lan" type="checkbox" class="switch-input" /></label>
+    </section>
+
+    <footer class="foot">
+      <span id="who" class="muted small"></span>
+      <a href="#" id="signout" class="small">Sign out</a>
+    </footer>
+  </main>
+
+  <!-- Locations -->
+  <main id="locations" class="view hidden">
+    <header class="top">
+      <button id="back" class="icon-btn" type="button" title="Back">←</button>
+      <span class="title">Locations</span>
+      <button id="refresh" class="icon-btn" type="button" title="Refresh">↻</button>
+    </header>
+    <input id="search" class="input" placeholder="Search country or city" spellcheck="false" />
+    <ul id="list" class="list"></ul>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

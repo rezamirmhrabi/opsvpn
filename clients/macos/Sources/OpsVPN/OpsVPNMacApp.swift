@@ -84,6 +84,7 @@ private struct MenuBarContent: View {
         case .connected(let srv, _): return "Connected • \(srv)"
         case .connecting(let srv): return "Connecting • \(srv)"
         case .error(let msg): return "Error: \(msg)"
+        case .needsApproval: return "Approve the VPN profile in System Settings"
         case .disconnected: return "Disconnected • \(coordinator.selectedServer?.name ?? "opsvpn.tech")"
         }
     }

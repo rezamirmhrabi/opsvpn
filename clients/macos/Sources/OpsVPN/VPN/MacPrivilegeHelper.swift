@@ -114,12 +114,69 @@ enum MacPrivilegeHelper {
         return out
     }
 
+    // ------------------------------------------------------------------
+    // Privileged helper: installed by the pkg with a passwordless sudo rule,
+    // so connecting does not ask for the admin password every time.
+    static let helperPath = "/Library/PrivilegedHelperTools/com.opsvpn.helper"
+    static let helperBinDir = "/Library/Application Support/OpsVPN/bin"
+
+    private static var helperChecked: Bool?
+
+    /// true when the helper is installed and sudo lets us run it without a password.
+    static var helperAvailable: Bool {
+        if let cached = helperChecked { return cached }
+        guard FileManager.default.isExecutableFile(atPath: helperPath) else {
+            helperChecked = false
+            return false
+        }
+        let ok = (try? runHelper(["status"]))?.contains("ok") ?? false
+        helperChecked = ok
+        return ok
+    }
+
+    /// The helper can run this tool (it only uses the root-owned bin folder).
+    static func helperHasTool(_ name: String) -> Bool {
+        helperAvailable && FileManager.default.isExecutableFile(atPath: "\(helperBinDir)/\(name)")
+    }
+
+    /// Runs `sudo -n helper <args>` and feeds `stdin`; throws with the helper's error text.
+    @discardableResult
+    static func runHelper(_ args: [String], stdin: String? = nil) throws -> String {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+        proc.arguments = ["-n", helperPath] + args
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        let inPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = errPipe
+        proc.standardInput = inPipe
+        try proc.run()
+        if let stdin {
+            inPipe.fileHandleForWriting.write(stdin.data(using: .utf8) ?? Data())
+        }
+        try? inPipe.fileHandleForWriting.close()
+        let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+        let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        let out = String(data: outData, encoding: .utf8) ?? ""
+        let err = String(data: errData, encoding: .utf8) ?? ""
+        if proc.terminationStatus != 0 {
+            let msg = err.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw MacPrivilegeError.commandFailed(msg.isEmpty ? "OpsVPN helper failed" : msg)
+        }
+        return out
+    }
+
     static func toolStatusSummary() -> [(name: String, available: Bool, hint: String)] {
-        [
-            ("WireGuard (wg-quick)", resolveBinary("wg-quick") != nil, "brew install wireguard-tools"),
+        func ready(_ tool: String) -> Bool { helperHasTool(tool) || resolveBinary(tool) != nil }
+        let reinstall = "Reinstall OpsVPN (the installer includes it)"
+        return [
+            ("Passwordless connect (helper)", helperAvailable, reinstall),
+            ("WireGuard", ready("wg-quick"), reinstall),
             ("IKEv2 (macOS Native)", true, "Built into macOS"),
-            ("OpenVPN", resolveBinary("openvpn") != nil, "brew install openvpn"),
-            ("Cisco AnyConnect (openconnect)", resolveBinary("openconnect") != nil, "brew install openconnect")
+            ("OpenVPN", ready("openvpn"), reinstall),
+            ("Cisco AnyConnect (openconnect)", ready("openconnect"), reinstall)
         ]
     }
 }

@@ -35,6 +35,8 @@ enum OpsMacConnectionState: Equatable {
     case disconnected
     case connecting(serverName: String)
     case connected(serverName: String, connectedAt: Date)
+    /// One-time macOS step (IKEv2 profile approval); not an error.
+    case needsApproval(String)
     case error(String)
 }
 
@@ -43,6 +45,10 @@ struct MacTrafficStats {
     var txBytes: UInt64 = 0
     var rxPerSec: UInt64 = 0
     var txPerSec: UInt64 = 0
+}
+
+struct IkevApprovalPending: Error {
+    let message: String
 }
 
 @MainActor
@@ -61,6 +67,7 @@ final class MacVPNCoordinator: ObservableObject {
     private var prevRx: UInt64 = 0
     private var prevTx: UInt64 = 0
     private var activeTunnelKind: OpsMacProtocol?
+    private var approvalTask: Task<Void, Never>?
 
     init() {
         try? FileManager.default.createDirectory(at: runtimeDir, withIntermediateDirectories: true)
@@ -103,13 +110,16 @@ final class MacVPNCoordinator: ObservableObject {
 
         do {
             try await disconnectInternal(clearState: false)
-            let ksScript = killSwitchEnabled ? PfKillSwitch.enableScript(vpnServerHost: server.domain) : ""
+            let helper = MacPrivilegeHelper.helperAvailable
+            let ksScript = killSwitchEnabled && !helper ? PfKillSwitch.enableScript(vpnServerHost: server.domain) : ""
 
             switch selectedProtocol {
             case .wireguard:
-                guard let wgQuick = MacPrivilegeHelper.resolveBinary("wg-quick") else {
-                    throw MacPrivilegeError.binaryNotFound("wg-quick", "brew install wireguard-tools")
+                let useHelper = MacPrivilegeHelper.helperHasTool("wg-quick")
+                guard useHelper || MacPrivilegeHelper.resolveBinary("wg-quick") != nil else {
+                    throw MacPrivilegeError.binaryNotFound("WireGuard", "reinstall OpsVPN (the installer bundles it)")
                 }
+                let wgQuick = MacPrivilegeHelper.resolveBinary("wg-quick") ?? ""
                 let pair = SessionStore.shared.getOrCreateWireGuardKeyPair()
                 let peer = try await OpsAPIClient.shared.registerWireGuard(
                     serverId: server.id,
@@ -130,25 +140,38 @@ final class MacVPNCoordinator: ObservableObject {
                 AllowedIPs = \(peer.allowedIps.joined(separator: ", "))
                 PersistentKeepalive = \(peer.persistentKeepalive)
                 """
-                try confText.write(toFile: confPath, atomically: true, encoding: .utf8)
-                chmod(confPath, 0o600)
+                if !useHelper {
+                    try confText.write(toFile: confPath, atomically: true, encoding: .utf8)
+                    chmod(confPath, 0o600)
+                }
 
-                let cmd = """
-                \(MacPrivilegeHelper.shellQuote(wgQuick)) down \(MacPrivilegeHelper.shellQuote(confPath)) >/dev/null 2>&1 || true
-                \(MacPrivilegeHelper.shellQuote(wgQuick)) up \(MacPrivilegeHelper.shellQuote(confPath))
-                \(ksScript)
-                """
-                try MacPrivilegeHelper.runElevated(cmd)
+                if useHelper {
+                    try? FileManager.default.removeItem(atPath: confPath)
+                    try MacPrivilegeHelper.runHelper(["wg-up"], stdin: confText)
+                } else {
+                    let cmd = """
+                    \(MacPrivilegeHelper.shellQuote(wgQuick)) down \(MacPrivilegeHelper.shellQuote(confPath)) >/dev/null 2>&1 || true
+                    \(MacPrivilegeHelper.shellQuote(wgQuick)) up \(MacPrivilegeHelper.shellQuote(confPath))
+                    \(ksScript)
+                    """
+                    try MacPrivilegeHelper.runElevated(cmd)
+                }
 
             case .ikev2:
                 let profile = try await OpsAPIClient.shared.fetchIkev2Profile(serverId: server.id)
                 try connectIkev2(profile: profile, username: username, password: vpnPassword, ksScript: ksScript)
 
             case .openvpnUdp, .openvpnTcp:
-                guard let ovpnBin = MacPrivilegeHelper.resolveBinary("openvpn") else {
-                    throw MacPrivilegeError.binaryNotFound("openvpn", "brew install openvpn")
-                }
                 let transport = selectedProtocol == .openvpnTcp ? "tcp" : "udp"
+                if MacPrivilegeHelper.helperHasTool("openvpn") {
+                    let profile = try await OpsAPIClient.shared.fetchOpenVpnProfile(serverId: server.id, transport: transport)
+                    let input = "\(username)\n\(vpnPassword)\n\(profile.ovpnProfile)\n"
+                    try await Self.offMain { try MacPrivilegeHelper.runHelper(["ovpn-up", profile.dns], stdin: input) }
+                    break
+                }
+                guard let ovpnBin = MacPrivilegeHelper.resolveBinary("openvpn") else {
+                    throw MacPrivilegeError.binaryNotFound("OpenVPN", "reinstall OpsVPN (the installer bundles it)")
+                }
                 let profile = try await OpsAPIClient.shared.fetchOpenVpnProfile(serverId: server.id, transport: transport)
                 let authPath = runtimeDir.appendingPathComponent("ovpn-auth.txt").path
                 let ovpnPath = runtimeDir.appendingPathComponent("client.ovpn").path
@@ -172,8 +195,15 @@ final class MacVPNCoordinator: ObservableObject {
                 try MacPrivilegeHelper.runElevated(cmd)
 
             case .openconnect:
+                if MacPrivilegeHelper.helperHasTool("openconnect") {
+                    let profile = try await OpsAPIClient.shared.fetchOpenConnectProfile(serverId: server.id)
+                    try await Self.offMain {
+                        try MacPrivilegeHelper.runHelper(["oc-up", profile.serverUrl, username], stdin: "\(vpnPassword)\n")
+                    }
+                    break
+                }
                 guard let ocBin = MacPrivilegeHelper.resolveBinary("openconnect") else {
-                    throw MacPrivilegeError.binaryNotFound("openconnect", "brew install openconnect")
+                    throw MacPrivilegeError.binaryNotFound("AnyConnect", "reinstall OpsVPN (the installer bundles it)")
                 }
                 let profile = try await OpsAPIClient.shared.fetchOpenConnectProfile(serverId: server.id)
                 let passPath = runtimeDir.appendingPathComponent("oc-pass.txt").path
@@ -190,12 +220,24 @@ final class MacVPNCoordinator: ObservableObject {
                 try MacPrivilegeHelper.runElevated(cmd)
             }
 
+            if killSwitchEnabled && helper {
+                let ip = server.publicIp
+                try await Self.offMain { try MacPrivilegeHelper.runHelper(["ks-on", ip]) }
+            }
             activeTunnelKind = selectedProtocol
             state = .connected(serverName: server.name, connectedAt: Date())
             startStatsMonitor()
+        } catch let pending as IkevApprovalPending {
+            state = .needsApproval(pending.message)
+            waitForIkev2Approval(server: server)
         } catch {
             state = .error(error.localizedDescription)
         }
+    }
+
+    /// Runs blocking helper calls off the main thread so the UI keeps animating.
+    private static func offMain(_ work: @escaping @Sendable () throws -> Void) async throws {
+        try await Task.detached(priority: .userInitiated) { try work() }.value
     }
 
     func disconnect() async {
@@ -224,7 +266,11 @@ final class MacVPNCoordinator: ObservableObject {
         // Disconnect native IKEv2 if active
         _ = try? MacPrivilegeHelper.runLocal("/usr/sbin/scutil", args: ["--nc", "stop", "OpsVPN-IKEv2"])
 
-        if !teardownParts.isEmpty && activeTunnelKind != .ikev2 {
+        approvalTask?.cancel()
+        approvalTask = nil
+        if MacPrivilegeHelper.helperAvailable {
+            _ = try? MacPrivilegeHelper.runHelper(["down"])
+        } else if !teardownParts.isEmpty && activeTunnelKind != nil && activeTunnelKind != .ikev2 {
             _ = try? MacPrivilegeHelper.runElevated(teardownParts.joined(separator: "\n"))
         }
 
@@ -251,18 +297,48 @@ final class MacVPNCoordinator: ObservableObject {
             )
             let profilePath = runtimeDir.appendingPathComponent("OpsVPN-IKEv2.mobileconfig").path
             try mobileConfig.write(toFile: profilePath, atomically: true, encoding: .utf8)
+            chmod(profilePath, 0o600)
+            // macOS only lets the user approve VPN profiles in System Settings:
+            // register the profile, open the right pane and wait for approval.
             _ = try? MacPrivilegeHelper.runLocal("/usr/bin/open", args: [profilePath])
-            throw MacPrivilegeError.commandFailed(
-                "One-time setup: Approve the 'OpsVPN-IKEv2' profile in System Settings -> Privacy & Security -> Profiles, then click Connect again."
+            Self.openProfilesSettings()
+            throw IkevApprovalPending(
+                message: "One-time step: in System Settings → Profiles, double-click “OpsVPN IKEv2 Profile” and press Install. OpsVPN connects automatically right after."
             )
         }
 
-        _ = try MacPrivilegeHelper.runLocal(
-            "/usr/sbin/scutil",
-            args: ["--nc", "start", "OpsVPN-IKEv2", "--user", username, "--password", password]
-        )
+        // Credentials are in the profile; never put the password on a command line.
+        _ = try MacPrivilegeHelper.runLocal("/usr/sbin/scutil", args: ["--nc", "start", "OpsVPN-IKEv2"])
         if !ksScript.isEmpty {
             try MacPrivilegeHelper.runElevated(ksScript)
+        }
+    }
+
+    static func openProfilesSettings() {
+        for url in [
+            "x-apple.systempreferences:com.apple.Profiles-Settings.extension", // macOS 13+
+            "x-apple.systempreferences:com.apple.preferences.configurationprofiles" // macOS 12
+        ] {
+            if (try? MacPrivilegeHelper.runLocal("/usr/bin/open", args: [url])) != nil { return }
+        }
+    }
+
+    /// Polls for the approved profile and connects as soon as it appears (up to 5 minutes).
+    private func waitForIkev2Approval(server: ServerNode) {
+        approvalTask?.cancel()
+        approvalTask = Task { @MainActor [weak self] in
+            for _ in 0..<150 {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard let self, !Task.isCancelled else { return }
+                guard case .needsApproval = self.state else { return }
+                let list = (try? MacPrivilegeHelper.runLocal("/usr/sbin/scutil", args: ["--nc", "list"])) ?? ""
+                if list.contains("OpsVPN-IKEv2") {
+                    self.approvalTask = nil
+                    await self.connect()
+                    return
+                }
+            }
+            if let self, case .needsApproval = self.state { self.state = .disconnected }
         }
     }
 
