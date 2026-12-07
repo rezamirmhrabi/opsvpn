@@ -42,6 +42,10 @@ DOMAIN=opsvpn.live EMAIL=admin@example.com bash panel/install.sh
 - Prints the first admin password once. Log in, change it, and enable 2FA in **Settings**.
 - **Servers → Add server**: paste the URL (`https://<node-domain>:9444`) and token printed by `opsvpn-enable-api.sh`. Then **Publish list for apps** so every node serves the full location list.
 - Users are created with the same username/password on all selected servers; disable, expiry, device limit, kick and delete act on every server.
+- **App sign-up** (Settings → App sign-up): turn on self sign-up from the apps, set the free-trial days and device limit. New accounts are created on every server with the same password. The public app API lives at `https://<panel>/api/app/v1/` (`config`, `signup`, `auth/google`, `auth/apple`, `auth/apple/start` + `callback`, `auth/exchange`, `account/delete`); ID tokens are verified against Google/Apple keys, and every sign-up is in the activity log.
+  - *Google:* in Google Cloud Console create an OAuth **Web** client and an **Android** client (package `com.opsvpn.android` + the SHA-1 of your signing key). Paste the Web client ID first in "Google OAuth client IDs" (the app uses it as `serverClientId`).
+  - *Apple:* create a **Services ID** (e.g. `live.opsvpn.signin`) with Sign in with Apple, domain `opsvpn.live` and the return URL shown in the card (`https://opsvpn.live/api/app/v1/auth/apple/callback`). Put the Services ID first, plus the iOS bundle ID. Android uses the web flow and returns via `opsvpn://auth`.
+  - Until IDs are filled in, the Google/Apple buttons in the app show "not available yet"; username sign-up works as soon as sign-up is on.
 - Reset an admin password: `opsvpn-panel-admin <user> [password]`. Update: `git pull && bash panel/install.sh` (data is kept).
 - Development: `cd panel && npm ci && npm run build && DATA_DIR=./data COOKIE_SECURE=0 node dist/server/main.js create-admin admin && DATA_DIR=./data COOKIE_SECURE=0 npm start`.
 
@@ -61,6 +65,6 @@ npm ci && npm run build && set -a && . ./.env && set +a && npm start
 The API refuses to start while any secret is missing or still a placeholder.
 
 ### 5. Build Clients
-- **Android:** Open `clients/android/` in Android Studio (JDK 17, Android SDK 35). WireGuard and IKEv2 work out of the box; bundle `libovpn3.so` (`openvpn3` AAR) and `libopenconnect-jni.so` in `app/src/main/jniLibs/` to activate OpenVPN and Cisco AnyConnect natively.
+- **Android:** Open `clients/android/` in Android Studio (JDK 17, Android SDK 36), or `gradle assembleDebug`. `PANEL_API_URL` (sign-up, Google/Apple) and `API_BASE_URL` (node API) are in `app/build.gradle.kts`. WireGuard and IKEv2 work out of the box; bundle `libovpn3.so` (`openvpn3` AAR) and `libopenconnect-jni.so` in `app/src/main/jniLibs/` to activate OpenVPN and Cisco AnyConnect natively.
 - **iOS:** Run `xcodegen generate` inside `clients/ios/` (requires Xcode + Apple Developer NetworkExtension & App Groups provisioning profile). WireGuard (`WireGuardKit`) and native IKEv2 work out of the box; link `OpenVPNAdapter` and `libopenconnect.xcframework` for OpenVPN / AnyConnect extensions.
 - **Windows:** Open `clients/windows/OpsVPN.sln` in Visual Studio 2022 (`.NET 8 SDK`). Install `OpsVPN.Service` as a Windows Service (`sc.exe create OpsVPNService binPath=...`) and place `wireguard.exe`, `openvpn.exe`, and `openconnect.exe` in `Drivers\` (or system PATH).

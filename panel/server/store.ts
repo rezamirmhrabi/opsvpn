@@ -19,9 +19,38 @@ export interface NodeConfig {
   createdAt: string;
 }
 
+/** An end-user account created from the app (self sign-up or Google / Apple). */
+export interface AppAccount {
+  username: string; // the VPN username on every node
+  provider: 'password' | 'google' | 'apple';
+  subject: string | null; // provider user id ("sub"), null for password accounts
+  email: string | null;
+  createdAt: string;
+}
+
+export interface SignupSettings {
+  enabled: boolean;
+  trialDays: number; // 0 = no expiry
+  maxDevices: number;
+  googleClientIds: string[]; // OAuth client IDs accepted as the ID token audience
+  appleClientIds: string[]; // Apple Services ID (web/Android) and iOS bundle ID
+  publicUrl: string; // https://opsvpn.live, used for the Apple redirect URI
+}
+
+export const DEFAULT_SIGNUP: SignupSettings = {
+  enabled: false,
+  trialDays: 3,
+  maxDevices: 2,
+  googleClientIds: [],
+  appleClientIds: [],
+  publicUrl: '',
+};
+
 interface Data {
   admins: Admin[];
   nodes: NodeConfig[];
+  accounts: AppAccount[];
+  signup: SignupSettings;
 }
 
 /** Small JSON file store (atomic writes, 0600). The panel holds little data. */
@@ -33,8 +62,9 @@ export class Store {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.file = path.join(dir, 'data.json');
     this.data = fs.existsSync(this.file)
-      ? { admins: [], nodes: [], ...JSON.parse(fs.readFileSync(this.file, 'utf8')) }
-      : { admins: [], nodes: [] };
+      ? { admins: [], nodes: [], accounts: [], ...JSON.parse(fs.readFileSync(this.file, 'utf8')) }
+      : { admins: [], nodes: [], accounts: [], signup: { ...DEFAULT_SIGNUP } };
+    this.data.signup = { ...DEFAULT_SIGNUP, ...(this.data.signup || {}) };
   }
 
   private save() {
@@ -79,6 +109,33 @@ export class Store {
   }
   deleteNode(id: string) {
     this.data.nodes = this.data.nodes.filter((n) => n.id !== id);
+    this.save();
+  }
+
+  get signup(): Readonly<SignupSettings> {
+    return this.data.signup;
+  }
+  setSignup(patch: Partial<SignupSettings>) {
+    this.data.signup = { ...this.data.signup, ...patch };
+    this.save();
+    return this.data.signup;
+  }
+
+  get accounts(): readonly AppAccount[] {
+    return this.data.accounts;
+  }
+  findAccountBySubject(provider: AppAccount['provider'], subject: string) {
+    return this.data.accounts.find((a) => a.provider === provider && a.subject === subject);
+  }
+  findAccount(username: string) {
+    return this.data.accounts.find((a) => a.username === username);
+  }
+  addAccount(account: AppAccount) {
+    this.data.accounts.push(account);
+    this.save();
+  }
+  deleteAccount(username: string) {
+    this.data.accounts = this.data.accounts.filter((a) => a.username !== username);
     this.save();
   }
 }

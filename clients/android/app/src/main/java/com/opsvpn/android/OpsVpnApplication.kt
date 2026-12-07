@@ -2,6 +2,7 @@ package com.opsvpn.android
 
 import android.app.Application
 import com.opsvpn.android.core.network.OpsApiService
+import com.opsvpn.android.core.network.PanelApi
 import com.opsvpn.android.core.network.ServerNode
 import com.opsvpn.android.core.security.SecureStorage
 import com.opsvpn.android.vpn.engine.VpnController
@@ -15,6 +16,8 @@ class OpsVpnApplication : Application() {
 
     lateinit var vpnController: VpnController
         private set
+
+    val panel: PanelApi by lazy { PanelApi.create() }
 
     @Volatile
     var cachedServers: List<ServerNode> = emptyList()

@@ -13,6 +13,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AuditLog, NodeConfig, Store } from './store.js';
+import { registerAppAuth } from './appauth.js';
 import {
   FailureLimiter,
   Session,
@@ -129,7 +130,7 @@ const PUBLIC_API = new Set(['/api/auth/login', '/api/health']);
 
 app.addHook('preHandler', async (req) => {
   const url = req.url.split('?')[0];
-  if (!url.startsWith('/api/') || PUBLIC_API.has(url)) return;
+  if (!url.startsWith('/api/') || PUBLIC_API.has(url) || url.startsWith('/api/app/')) return;
   const session = sessions.get(readCookie(req, COOKIE));
   if (!session || !store.findAdmin(session.username)) throw new ApiError(401, 'Please sign in again');
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -528,6 +529,9 @@ app.get('/api/devices', async () => fanOut((n) => agent(n, 'GET', '/devices')));
 app.get<{ Querystring: { limit?: string } }>('/api/audit', async (req) =>
   audit.read(Math.min(2000, Math.max(1, Number(req.query.limit) || 300))),
 );
+
+// --------------------------------------------- app sign-up (public API)
+registerAppAuth(app, { store, agent, audit: auditLog, error: (status, message) => new ApiError(status, message) });
 
 // ------------------------------------------------------------- static UI
 if (fs.existsSync(WEB_DIR)) {

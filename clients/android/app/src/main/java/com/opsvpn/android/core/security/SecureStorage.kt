@@ -58,6 +58,38 @@ class SecureStorage(context: Context) {
         get() = prefs.getStringSet(KEY_EXCLUDED_APPS, emptySet()) ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_EXCLUDED_APPS, value).apply()
 
+    /** "system", "light" or "dark" */
+    var themeMode: String
+        get() = prefs.getString(KEY_THEME, "light") ?: "light"
+        set(value) = prefs.edit().putString(KEY_THEME, value).apply()
+
+    var favoriteServers: Set<String>
+        get() = prefs.getStringSet(KEY_FAVORITES, emptySet()) ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_FAVORITES, value).apply()
+
+    var autoConnect: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_CONNECT, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_CONNECT, value).apply()
+
+    var connectionAlert: Boolean
+        get() = prefs.getBoolean(KEY_CONN_ALERT, true)
+        set(value) = prefs.edit().putBoolean(KEY_CONN_ALERT, value).apply()
+
+    /** How the user signed in: password, google or apple. */
+    var authProvider: String?
+        get() = prefs.getString(KEY_PROVIDER, null)
+        set(value) = prefs.edit().putString(KEY_PROVIDER, value).apply()
+
+    fun resetVpnSettings() {
+        prefs.edit()
+            .remove(KEY_PROTOCOL)
+            .remove(KEY_KILL_SWITCH)
+            .remove(KEY_EXCLUDED_APPS)
+            .remove(KEY_AUTO_CONNECT)
+            .remove(KEY_CONN_ALERT)
+            .apply()
+    }
+
     fun getOrCreateDeviceId(): String {
         val existing = prefs.getString(KEY_DEVICE_ID, null)
         if (!existing.isNullOrBlank()) return existing
@@ -87,6 +119,7 @@ class SecureStorage(context: Context) {
             .remove(KEY_SESSION_EXPIRES_AT)
             .remove(KEY_USERNAME)
             .remove(KEY_VPN_PASSWORD)
+            .remove(KEY_PROVIDER)
             .apply()
     }
 
@@ -102,5 +135,10 @@ class SecureStorage(context: Context) {
         private const val KEY_SERVER_ID = "selected_server_id"
         private const val KEY_KILL_SWITCH = "kill_switch"
         private const val KEY_EXCLUDED_APPS = "excluded_apps"
+        private const val KEY_THEME = "theme_mode"
+        private const val KEY_FAVORITES = "favorite_servers"
+        private const val KEY_AUTO_CONNECT = "auto_connect"
+        private const val KEY_CONN_ALERT = "connection_alert"
+        private const val KEY_PROVIDER = "auth_provider"
     }
 }

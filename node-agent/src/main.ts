@@ -981,7 +981,20 @@ async function handlePublicClientApi(
   const { username, user } = session;
 
   if (req.method === 'GET' && path === '/api/v1/auth/me') {
-    sendJson(res, 200, { id: username, username, maxDevices: user.maxDevices });
+    const meta = await pool
+      .query<{ expires_at: Date | null; created_at: Date | null }>(
+        `SELECT expires_at, created_at FROM opsvpn_user_meta WHERE username = $1`,
+        [username],
+      )
+      .catch(() => null);
+    const row = meta?.rows[0];
+    sendJson(res, 200, {
+      id: username,
+      username,
+      maxDevices: user.maxDevices,
+      accountExpiresAt: row?.expires_at ? row.expires_at.toISOString() : null,
+      createdAt: row?.created_at ? row.created_at.toISOString() : null,
+    });
     return true;
   }
 

@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { KeyRound, ShieldCheck, ShieldOff, Trash2, UserCog, UserPlus } from 'lucide-react';
-import { del, get, post } from '../lib/api';
+import { KeyRound, ShieldCheck, ShieldOff, Smartphone, Trash2, UserCog, UserPlus } from 'lucide-react';
+import { del, get, post, put } from '../lib/api';
 import { date } from '../lib/format';
-import { Avatar, Badge, Button, Card, CardHeader, CopyButton, Field, Input, Modal, useAsync, useUi } from '../components/ui';
+import { Avatar, Badge, Button, Card, CardHeader, CopyButton, Field, Input, Modal, Textarea, Toggle, useAsync, useUi } from '../components/ui';
 import { PageHeader } from '../components/Layout';
 import type { Me } from '../App';
 
 export default function SettingsPage({ me, onChange }: { me: Me; onChange: () => void }) {
   return (
     <div className="space-y-5 animate-fade-in">
-      <PageHeader title="Settings" subtitle="Account security and panel admins" />
+      <PageHeader title="Settings" subtitle="App sign-up, account security and panel admins" />
       <div className="grid gap-5 xl:grid-cols-2">
         <PasswordCard />
         <TotpCard me={me} onChange={onChange} />
       </div>
+      <SignupCard />
       <AdminsCard me={me} />
     </div>
   );
@@ -241,6 +242,97 @@ function AdminsCard({ me }: { me: Me }) {
           </Field>
         )}
       </Modal>
+    </Card>
+  );
+}
+
+interface SignupSettings {
+  enabled: boolean;
+  trialDays: number;
+  maxDevices: number;
+  googleClientIds: string[];
+  appleClientIds: string[];
+  publicUrl: string;
+  appleRedirectUri: string | null;
+  accounts: { total: number; password: number; google: number; apple: number };
+}
+
+function SignupCard() {
+  const { toast } = useUi();
+  const { data, reload } = useAsync(() => get<SignupSettings>('/signup-settings'), []);
+  const [form, setForm] = useState<{ enabled: boolean; trialDays: string; maxDevices: string; google: string; apple: string; publicUrl: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (data && !form)
+      setForm({
+        enabled: data.enabled,
+        trialDays: String(data.trialDays),
+        maxDevices: String(data.maxDevices),
+        google: data.googleClientIds.join('\n'),
+        apple: data.appleClientIds.join('\n'),
+        publicUrl: data.publicUrl || window.location.origin,
+      });
+  }, [data, form]);
+
+  const save = async () => {
+    if (!form) return;
+    setSaving(true);
+    try {
+      await put('/signup-settings', {
+        enabled: form.enabled,
+        trialDays: Number(form.trialDays),
+        maxDevices: Number(form.maxDevices),
+        googleClientIds: form.google,
+        appleClientIds: form.apple,
+        publicUrl: form.publicUrl,
+      });
+      toast('success', 'Sign-up settings saved');
+      setForm(null);
+      void reload(true);
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<Smartphone className="h-5 w-5" />}
+        title="App sign-up"
+        subtitle="Let people create an account in the app with a username, Google or Apple"
+        action={data?.enabled ? <Badge tone="green" dot>Open</Badge> : <Badge tone="gray" dot>Closed</Badge>}
+      />
+      {form && data && (
+        <div className="space-y-4 px-5 pb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3">
+            <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} label="Allow new accounts from the app" />
+            <p className="text-xs text-muted">
+              {data.accounts.total} app accounts · {data.accounts.password} username · {data.accounts.google} Google · {data.accounts.apple} Apple
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Free trial (days)" hint="0 = no expiry"><Input type="number" min={0} value={form.trialDays} onChange={(e) => setForm({ ...form, trialDays: e.target.value })} /></Field>
+            <Field label="Devices per account"><Input type="number" min={1} max={100} value={form.maxDevices} onChange={(e) => setForm({ ...form, maxDevices: e.target.value })} /></Field>
+            <Field label="Panel public URL" hint="Used for the Apple redirect"><Input className="ltr" value={form.publicUrl} onChange={(e) => setForm({ ...form, publicUrl: e.target.value })} /></Field>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Field label="Google OAuth client IDs" hint="One per line. The first must be the Web client ID (the app uses it as serverClientId). Empty = Google sign-in off.">
+              <Textarea className="ltr font-mono text-xs" placeholder="1234-abc.apps.googleusercontent.com" value={form.google} onChange={(e) => setForm({ ...form, google: e.target.value })} />
+            </Field>
+            <Field
+              label="Apple client IDs"
+              hint={<>One per line. The first must be the Services ID (Android web flow); add the iOS bundle ID too. Return URL in Apple Developer: <span className="ltr font-mono">{data.appleRedirectUri || '—'}</span></>}
+            >
+              <Textarea className="ltr font-mono text-xs" placeholder="live.opsvpn.signin" value={form.apple} onChange={(e) => setForm({ ...form, apple: e.target.value })} />
+            </Field>
+          </div>
+          <div className="flex justify-end">
+            <Button loading={saving} onClick={save}>Save sign-up settings</Button>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

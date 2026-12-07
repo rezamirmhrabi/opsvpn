@@ -1,0 +1,288 @@
+package com.opsvpn.android.ui
+
+import android.app.Activity
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.opsvpn.android.OpsVpnApplication
+import com.opsvpn.android.core.auth.SignInCancelled
+import com.opsvpn.android.core.auth.SocialSignIn
+import com.opsvpn.android.core.network.AppConfig
+import com.opsvpn.android.core.network.AppCredentials
+import com.opsvpn.android.core.network.CodeRequest
+import com.opsvpn.android.core.network.DeleteAccountRequest
+import com.opsvpn.android.core.network.IdTokenRequest
+import com.opsvpn.android.core.network.LoginRequest
+import com.opsvpn.android.core.network.MeResponse
+import com.opsvpn.android.core.network.ServerNode
+import com.opsvpn.android.core.network.SignupRequest
+import com.opsvpn.android.core.network.readableMessage
+import com.opsvpn.android.vpn.engine.VpnProtocol
+import com.opsvpn.android.vpn.engine.VpnState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.InetSocketAddress
+import java.net.Socket
+
+enum class Phase { SPLASH, AUTH, MAIN }
+
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as OpsVpnApplication
+    private val storage = app.storage
+    val vpn = app.vpnController
+
+    var phase by mutableStateOf(Phase.SPLASH); private set
+    var config by mutableStateOf(AppConfig()); private set
+    var busy by mutableStateOf<String?>(null); private set // which auth action is running
+    var authError by mutableStateOf<String?>(null)
+
+    var servers by mutableStateOf(app.cachedServers); private set
+    var selectedServer by mutableStateOf<ServerNode?>(null); private set
+    val latency = mutableStateMapOf<String, Int>() // serverId -> ms, -1 = unreachable
+    var me by mutableStateOf<MeResponse?>(null); private set
+
+    var protocol by mutableStateOf(VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol } ?: VpnProtocol.WIREGUARD); private set
+    var killSwitch by mutableStateOf(storage.killSwitchEnabled); private set
+    var autoConnect by mutableStateOf(storage.autoConnect); private set
+    var connectionAlert by mutableStateOf(storage.connectionAlert); private set
+    var excludedApps by mutableStateOf(storage.excludedApps.joinToString(", ")); private set
+    var favorites by mutableStateOf(storage.favoriteServers); private set
+    var themeMode by mutableStateOf(storage.themeMode); private set
+
+    val username: String get() = storage.username ?: ""
+    val provider: String get() = storage.authProvider ?: "password"
+
+    init {
+        viewModelScope.launch {
+            val started = System.currentTimeMillis()
+            launch { runCatching { app.panel.config() }.onSuccess { config = it } }
+            val signedIn = !storage.accessToken.isNullOrBlank()
+            if (signedIn) loadServers()
+            // Let the splash animation play once, even on a fast network.
+            delay((2200 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
+            phase = if (signedIn) Phase.MAIN else Phase.AUTH
+            if (signedIn) afterSignIn()
+        }
+    }
+
+    // ------------------------------------------------------------------ auth
+    private suspend fun signInWith(creds: AppCredentials, provider: String) {
+        val resp = app.api.login(LoginRequest(creds.username, creds.password))
+        storage.accessToken = resp.accessToken
+        storage.refreshToken = resp.refreshToken
+        storage.sessionExpiresAt = resp.expiresAt
+        storage.username = resp.user.username
+        storage.vpnPassword = resp.user.vpnPassword
+        storage.authProvider = provider
+        loadServers()
+        phase = Phase.MAIN
+        afterSignIn()
+    }
+
+    private fun afterSignIn() {
+        viewModelScope.launch { runCatching { app.api.me() }.onSuccess { me = it } }
+        viewModelScope.launch {
+            while (true) {
+                delay(5 * 60_000L)
+                if (phase == Phase.MAIN) loadServers()
+            }
+        }
+    }
+
+    private fun runAuth(kind: String, block: suspend () -> Unit) {
+        if (busy != null) return
+        viewModelScope.launch {
+            busy = kind
+            authError = null
+            try {
+                block()
+            } catch (_: SignInCancelled) {
+            } catch (t: Throwable) {
+                authError = t.readableMessage()
+            } finally {
+                busy = null
+            }
+        }
+    }
+
+    fun signIn(username: String, password: String) = runAuth("signin") {
+        signInWith(AppCredentials(username.trim(), password), "password")
+    }
+
+    fun signUp(username: String, password: String) = runAuth("signup") {
+        signInWith(app.panel.signup(SignupRequest(username.trim(), password)), "password")
+    }
+
+    fun google(activity: Activity) = runAuth("google") {
+        val clientId = config.google.serverClientId
+            ?: runCatching { app.panel.config() }.getOrNull()?.also { config = it }?.google?.serverClientId
+            ?: error("Google sign-in is not available yet")
+        val token = SocialSignIn.googleIdToken(activity, clientId)
+        signInWith(app.panel.google(IdTokenRequest(token)), "google")
+    }
+
+    fun apple(activity: Activity) {
+        if (!config.apple.enabled) {
+            authError = "Apple sign-in is not available yet"
+            return
+        }
+        busy = "apple"
+        SocialSignIn.startApple(activity, 0xFF7B4A6A.toInt())
+    }
+
+    /** opsvpn://auth?code=… or ?error=… from the Apple web flow. */
+    fun onAuthRedirect(code: String?, error: String?) {
+        busy = null
+        when {
+            code != null -> runAuth("apple") { signInWith(app.panel.exchange(CodeRequest(code)), "apple") }
+            error == "cancelled" -> Unit
+            error != null -> authError = if (error.length > 8 && error.contains(' ')) error else "Apple sign-in failed"
+        }
+    }
+
+    /** Returning from the Custom Tab without finishing clears the spinner. */
+    fun onResumeFromBrowser() {
+        if (busy == "apple") busy = null
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            vpn.disconnect()
+            storage.clearAuth()
+            me = null
+            phase = Phase.AUTH
+        }
+    }
+
+    fun deleteAccount(onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val user = storage.username
+            val pass = storage.vpnPassword
+            val result = runCatching {
+                if (user == null || pass == null) error("Not signed in")
+                app.panel.deleteAccount(DeleteAccountRequest(user, pass))
+            }
+            if (result.isSuccess) {
+                vpn.disconnect()
+                storage.clearAuth()
+                me = null
+                phase = Phase.AUTH
+                onDone(null)
+            } else {
+                onDone(result.exceptionOrNull()?.readableMessage())
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- servers
+    suspend fun loadServers() {
+        runCatching { app.api.getServers() }.onSuccess { list ->
+            servers = list
+            app.cachedServers = list
+            selectedServer = list.firstOrNull { it.id == storage.selectedServerId } ?: selectedServer ?: list.firstOrNull()
+            probeLatency(list)
+        }
+    }
+
+    fun refreshServers() {
+        viewModelScope.launch { loadServers() }
+    }
+
+    /** TCP connect time to each node's API port: a cheap, permission-free latency estimate. */
+    private fun probeLatency(list: List<ServerNode>) {
+        viewModelScope.launch {
+            val results = withContext(Dispatchers.IO) {
+                list.map { s ->
+                    async {
+                        s.id to runCatching {
+                            val t = System.nanoTime()
+                            Socket().use { it.connect(InetSocketAddress(s.domain.ifBlank { s.publicIp }, 443), 2500) }
+                            ((System.nanoTime() - t) / 1_000_000).toInt()
+                        }.getOrDefault(-1)
+                    }
+                }.awaitAll()
+            }
+            results.forEach { (id, ms) -> latency[id] = ms }
+        }
+    }
+
+    /** Lowest latency, then lowest load. */
+    val optimalServer: ServerNode?
+        get() = servers.minWithOrNull(
+            compareBy<ServerNode> { latency[it.id]?.takeIf { ms -> ms >= 0 } ?: 9999 }.thenBy { it.load }
+        )
+
+    fun selectServer(server: ServerNode, reconnect: Boolean = true) {
+        val changed = server.id != selectedServer?.id
+        selectedServer = server
+        storage.selectedServerId = server.id
+        val st = vpn.state.value
+        if (reconnect && changed && (st is VpnState.Connected || st is VpnState.Connecting)) {
+            viewModelScope.launch { vpn.connect(server, protocol) }
+        }
+    }
+
+    fun toggleFavorite(id: String) {
+        favorites = if (id in favorites) favorites - id else favorites + id
+        storage.favoriteServers = favorites
+    }
+
+    // ------------------------------------------------------------------ vpn
+    fun connect() {
+        val srv = selectedServer ?: optimalServer ?: return
+        if (selectedServer == null) selectServer(srv, reconnect = false)
+        viewModelScope.launch { vpn.connect(srv, protocol) }
+    }
+
+    fun disconnect() {
+        viewModelScope.launch { vpn.disconnect() }
+    }
+
+    // ------------------------------------------------------------- settings
+    fun updateProtocol(p: VpnProtocol) {
+        protocol = p
+        storage.selectedProtocol = p.id
+    }
+
+    fun updateKillSwitch(v: Boolean) {
+        killSwitch = v
+        storage.killSwitchEnabled = v
+    }
+
+    fun updateAutoConnect(v: Boolean) {
+        autoConnect = v
+        storage.autoConnect = v
+    }
+
+    fun updateConnectionAlert(v: Boolean) {
+        connectionAlert = v
+        storage.connectionAlert = v
+    }
+
+    fun updateExcludedApps(raw: String) {
+        excludedApps = raw
+        storage.excludedApps = raw.split(",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun updateTheme(mode: String) {
+        themeMode = mode
+        storage.themeMode = mode
+    }
+
+    fun resetVpnSettings() {
+        storage.resetVpnSettings()
+        protocol = VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol } ?: VpnProtocol.WIREGUARD
+        killSwitch = storage.killSwitchEnabled
+        autoConnect = storage.autoConnect
+        connectionAlert = storage.connectionAlert
+        excludedApps = ""
+    }
+}
