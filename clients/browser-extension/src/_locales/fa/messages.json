@@ -1,0 +1,8 @@
+{
+ "appName": {
+  "message": "OpsVPN"
+ },
+ "appDesc": {
+  "message": "مرور خود را با OpsVPN رمزگذاری کنید: با یک لمس، سرورها در سراسر جهان، جلوگیری از نشت WebRTC و DNS."
+ }
+}

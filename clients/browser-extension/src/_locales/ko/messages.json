@@ -1,0 +1,8 @@
+{
+ "appName": {
+  "message": "OpsVPN"
+ },
+ "appDesc": {
+  "message": "OpsVPN으로 브라우징을 암호화하세요. 원클릭 연결, 전 세계 서버, WebRTC 및 DNS 유출 방지."
+ }
+}

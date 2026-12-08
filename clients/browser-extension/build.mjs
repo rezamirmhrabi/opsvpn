@@ -15,14 +15,21 @@ const version = pkg.version;
 const icons = { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png', 48: 'icons/icon-48.png', 128: 'icons/icon-128.png' };
 const base = {
   manifest_version: 3,
-  name: 'OpsVPN',
+  name: '__MSG_appName__',
   version,
-  description: 'Encrypt your browsing with OpsVPN: one tap, servers worldwide, WebRTC leak protection.',
+  description: '__MSG_appDesc__',
+  default_locale: 'en',
   homepage_url: 'https://opsvpn.live',
   icons,
   action: { default_title: 'OpsVPN', default_popup: 'popup.html', default_icon: icons },
-  permissions: ['proxy', 'storage', 'alarms', 'privacy', 'webRequest'],
+  // proxy/privacy: route traffic and stop leaks; webRequest: answer the node's proxy login;
+  // identity: Google / Apple sign-in; notifications: disconnect alerts.
+  permissions: ['proxy', 'storage', 'alarms', 'privacy', 'webRequest', 'notifications', 'identity'],
   host_permissions: ['<all_urls>'],
+  // Pages may only run the extension's own scripts and talk to HTTPS endpoints.
+  content_security_policy: {
+    extension_pages: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  },
 };
 
 const targets = {
@@ -30,13 +37,19 @@ const targets = {
     ...base,
     permissions: [...base.permissions, 'webRequestAuthProvider'],
     background: { service_worker: 'background.js' },
-    minimum_chrome_version: '108',
+    minimum_chrome_version: '120',
   },
   firefox: {
     ...base,
     permissions: [...base.permissions, 'webRequestBlocking'],
-    background: { scripts: ['config.js', 'background.js'] },
-    browser_specific_settings: { gecko: { id: 'vpn@opsvpn.live', strict_min_version: '115.0' } },
+    background: { scripts: ['config.js', 'lib/validate.js', 'lib/vault.js', 'background.js'] },
+    browser_specific_settings: {
+      gecko: {
+        id: 'vpn@opsvpn.live',
+        strict_min_version: '128.0',
+        data_collection_permissions: { required: ['authenticationInfo', 'browsingActivity'] },
+      },
+    },
   },
 };
 
@@ -45,6 +58,8 @@ for (const [name, manifest] of Object.entries(targets)) {
   const out = path.join(dist, name);
   fs.rmSync(out, { recursive: true, force: true });
   fs.cpSync(src, out, { recursive: true });
+  // Round country flags (flag-icons, MIT), shared with the desktop apps.
+  fs.cpSync(path.join(here, '../shared/flags'), path.join(out, 'icons/flags'), { recursive: true });
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   const file = path.join(dist, `opsvpn-${name}-${version}.${name === 'firefox' ? 'xpi' : 'zip'}`);
   fs.rmSync(file, { force: true });

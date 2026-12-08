@@ -6,74 +6,216 @@
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <!-- Sign in / create account -->
-  <main id="auth" class="view hidden">
+  <!-- ============================================================ welcome -->
+  <main id="welcome" class="view hidden">
     <div class="hero">
       <img src="icons/opsvpn-logo.svg" class="hero-logo" alt="" />
-      <h1 id="auth-title">Welcome back</h1>
-      <p id="auth-sub" class="muted">Sign in with your OpsVPN account.</p>
+      <h1 class="pre" data-i18n="auth_headline"></h1>
+      <p class="muted" data-i18n="auth_tagline"></p>
+      <p id="trial" class="trial hidden"></p>
     </div>
-    <form id="auth-form" class="stack" autocomplete="on">
-      <input id="username" class="input" placeholder="Username" autocomplete="username" spellcheck="false" required />
-      <input id="password" class="input" type="password" placeholder="Password" autocomplete="current-password" required />
-      <input id="repeat" class="input hidden" type="password" placeholder="Repeat password" autocomplete="new-password" />
-      <div id="auth-error" class="error hidden"></div>
-      <button id="auth-submit" class="btn" type="submit">Sign in</button>
-    </form>
-    <p class="switch muted"><span id="switch-text">New to OpsVPN?</span> <a href="#" id="switch-link">Create account</a></p>
-  </main>
-
-  <!-- Connected / disconnected -->
-  <main id="main" class="view hidden">
-    <header class="top">
-      <div class="brand"><img src="icons/opsvpn-logo.svg" alt="" /><span>OpsVPN</span></div>
-      <span id="pill" class="pill">Not protected</span>
-    </header>
-
-    <section class="center">
-      <h2 id="headline">You are not protected</h2>
-      <p id="subline" class="muted">Browser traffic is not encrypted</p>
-      <div id="orb" class="orb">
-        <span class="ring"></span>
-        <button id="power" class="power" type="button" title="Connect">
-          <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
-        </button>
-      </div>
-      <p id="hint" class="muted small">Tap to connect</p>
-      <div id="main-error" class="error hidden"></div>
-    </section>
-
-    <section class="card">
-      <button id="loc-btn" class="loc" type="button">
-        <span id="loc-flag" class="flag">🌐</span>
-        <span class="loc-text"><strong id="loc-name">Fastest location</strong><small id="loc-sub" class="muted">Auto</small></span>
-        <span class="change">Change</span>
+    <div class="stack">
+      <button id="btn-google" class="btn outline hidden" type="button">
+        <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        <span data-i18n="continue_google"></span>
       </button>
-    </section>
-
-    <section class="card toggles">
-      <label class="row"><span><strong>Block WebRTC leaks</strong><small class="muted">Hide your real IP from websites</small></span><input id="webrtc" type="checkbox" class="switch-input" /></label>
-      <label class="row"><span><strong>Bypass local network</strong><small class="muted">localhost, router and LAN stay direct</small></span><input id="lan" type="checkbox" class="switch-input" /></label>
-    </section>
-
-    <footer class="foot">
-      <span id="who" class="muted small"></span>
-      <a href="#" id="signout" class="small">Sign out</a>
-    </footer>
+      <button id="btn-apple" class="btn dark hidden" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.97-3.46-1.07-1.57-2.74-1.78-3.33-1.8-1.42-.14-2.77.84-3.49.84-.72 0-1.83-.82-3.01-.8-1.55.02-2.98.9-3.78 2.29-1.61 2.8-.41 6.94 1.16 9.21.77 1.11 1.68 2.36 2.88 2.31 1.16-.05 1.6-.75 3-.75s1.79.75 3.01.72c1.25-.02 2.04-1.13 2.8-2.25.88-1.29 1.24-2.54 1.26-2.6-.03-.01-2.42-.93-2.47-3.7zM14.08 5.85c.64-.77 1.07-1.85.95-2.92-.92.04-2.03.61-2.69 1.38-.59.68-1.11 1.77-.97 2.82 1.03.08 2.07-.52 2.71-1.28z"/></svg>
+        <span data-i18n="continue_apple"></span>
+      </button>
+      <button id="btn-signup" class="btn" type="button" data-i18n="signup_username"></button>
+      <p class="center muted small"><span data-i18n="have_account"></span> <a href="#" id="link-signin" data-i18n="sign_in"></a></p>
+      <div id="welcome-error" class="error hidden" role="alert"></div>
+    </div>
+    <p class="terms muted tiny" data-i18n="terms_notice"></p>
   </main>
 
-  <!-- Locations -->
-  <main id="locations" class="view hidden">
+  <!-- ============================================================ sign in / up -->
+  <main id="authform" class="view hidden">
     <header class="top">
-      <button id="back" class="icon-btn" type="button" title="Back">←</button>
-      <span class="title">Locations</span>
-      <button id="refresh" class="icon-btn" type="button" title="Refresh">↻</button>
+      <button class="icon-btn" type="button" data-back="welcome" data-i18n-title="back"><svg class="flip" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
     </header>
-    <input id="search" class="input" placeholder="Search country or city" spellcheck="false" />
-    <ul id="list" class="list"></ul>
+    <h1 id="form-title"></h1>
+    <p id="form-desc" class="muted"></p>
+    <form id="form" class="stack" autocomplete="on" novalidate>
+      <label class="field"><span data-i18n="username"></span>
+        <input id="username" class="input" autocomplete="username" spellcheck="false" autocapitalize="off" maxlength="32" required dir="ltr" />
+        <small id="username-hint" class="muted tiny" data-i18n="username_hint"></small>
+      </label>
+      <label class="field"><span data-i18n="password"></span>
+        <input id="password" class="input" type="password" autocomplete="current-password" maxlength="128" required dir="ltr" />
+        <small id="password-hint" class="muted tiny" data-i18n="password_min"></small>
+      </label>
+      <label class="field" id="repeat-field"><span data-i18n="repeat_password"></span>
+        <input id="repeat" class="input" type="password" autocomplete="new-password" maxlength="128" dir="ltr" />
+      </label>
+      <div id="signup-closed" class="note hidden" data-i18n="signup_closed"></div>
+      <div id="form-error" class="error hidden" role="alert"></div>
+      <button id="form-submit" class="btn" type="submit"></button>
+    </form>
+    <p class="center muted small"><span id="form-switch-text"></span> <a href="#" id="form-switch"></a></p>
   </main>
+
+  <!-- ============================================================ app -->
+  <div id="app" class="hidden">
+    <!-- ---------------------------------------------------- home -->
+    <main id="tab-home" class="view tab">
+      <header class="top">
+        <div class="brand"><img src="icons/opsvpn-logo.svg" alt="" /><span>OpsVPN</span></div>
+        <span id="pill" class="pill"></span>
+      </header>
+      <section class="center">
+        <h2 id="headline"></h2>
+        <p id="subline" class="muted"></p>
+        <div id="orb" class="orb">
+          <span class="ring"></span>
+          <button id="power" class="power" type="button">
+            <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+          </button>
+        </div>
+        <p id="hint" class="muted small"></p>
+        <div id="main-error" class="error hidden" role="alert"></div>
+      </section>
+
+      <section class="card">
+        <button id="loc-btn" class="loc" type="button">
+          <span id="loc-flag" class="flag"></span>
+          <span class="loc-text"><strong id="loc-name"></strong><small id="loc-sub" class="muted"></small></span>
+          <span class="change" data-i18n="change"></span>
+        </button>
+      </section>
+
+      <section id="stats" class="stats hidden">
+        <div><small class="muted" data-i18n="protocol"></small><strong data-i18n="proto_tls_proxy"></strong></div>
+        <div><small class="muted" data-i18n="server_ip"></small><strong id="stat-ip" dir="ltr">—</strong></div>
+        <div><small class="muted" data-i18n="ping"></small><strong id="stat-ping" dir="ltr">—</strong></div>
+        <div><small class="muted" data-i18n="connected_time"></small><strong id="stat-time" dir="ltr">—</strong></div>
+      </section>
+
+      <section class="card toggles">
+        <label class="row"><span><strong data-i18n="kill_switch"></strong><small class="muted" data-i18n="kill_switch_ext_desc"></small></span><input data-setting="killSwitch" type="checkbox" class="switch-input" /></label>
+      </section>
+      <p class="muted tiny center scope" data-i18n="ext_scope_note"></p>
+    </main>
+
+    <!-- ---------------------------------------------------- locations -->
+    <main id="tab-locations" class="view tab hidden">
+      <header class="top">
+        <span class="title" data-i18n="locations"></span>
+        <button id="refresh" class="icon-btn" type="button" data-i18n-title="refresh"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+      </header>
+      <div class="seg" role="tablist">
+        <button type="button" class="seg-btn on" data-loctab="all" data-i18n="all_locations"></button>
+        <button type="button" class="seg-btn" data-loctab="fav" data-i18n="favorites"></button>
+      </div>
+      <div class="search-row">
+        <input id="search" class="input" spellcheck="false" data-i18n-ph="search_hint" />
+        <button id="sort" class="chip" type="button"></button>
+      </div>
+      <ul id="list" class="list"></ul>
+    </main>
+
+    <!-- ---------------------------------------------------- settings -->
+    <main id="tab-settings" class="view tab hidden">
+      <header class="top"><span class="title" data-i18n="settings"></span></header>
+
+      <section class="card account-card">
+        <div class="avatar" id="avatar"></div>
+        <div class="grow"><strong id="acc-name" dir="ltr"></strong><small id="acc-provider" class="muted"></small></div>
+        <span id="acc-status" class="pill"></span>
+      </section>
+
+      <h3 data-i18n="connection"></h3>
+      <section class="card toggles">
+        <label class="row"><span><strong data-i18n="kill_switch"></strong><small class="muted" data-i18n="kill_switch_ext_desc"></small></span><input data-setting="killSwitch" type="checkbox" class="switch-input" /></label>
+        <label class="row"><span><strong data-i18n="webrtc_protection"></strong><small class="muted" data-i18n="webrtc_protection_desc"></small></span><input data-setting="webrtc" type="checkbox" class="switch-input" /></label>
+        <label class="row"><span><strong data-i18n="dns_protection"></strong><small class="muted" data-i18n="dns_protection_desc"></small></span><input data-setting="dnsProtect" type="checkbox" class="switch-input" /></label>
+      </section>
+
+      <h3 data-i18n="automation"></h3>
+      <section class="card toggles">
+        <label class="row"><span><strong data-i18n="connect_on_start"></strong><small class="muted" data-i18n="connect_on_start_desc"></small></span><input data-setting="connectOnStart" type="checkbox" class="switch-input" /></label>
+        <label class="row"><span><strong data-i18n="disconnect_alert"></strong><small class="muted" data-i18n="disconnect_alert_desc"></small></span><input data-setting="disconnectAlert" type="checkbox" class="switch-input" /></label>
+      </section>
+
+      <h3 data-i18n="split_tunneling"></h3>
+      <section class="card toggles">
+        <label class="row"><span><strong data-i18n="bypass_lan"></strong><small class="muted" data-i18n="bypass_lan_desc"></small></span><input data-setting="bypassLan" type="checkbox" class="switch-input" /></label>
+        <button class="row link" type="button" data-open="page-bypass"><span><strong data-i18n="bypass_sites"></strong><small id="bypass-summary" class="muted"></small></span><svg class="chev flip" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </section>
+
+      <h3 data-i18n="appearance"></h3>
+      <section class="card toggles">
+        <div class="row">
+          <div class="seg small wide" id="theme-seg">
+            <button type="button" class="seg-btn" data-theme-val="light" data-i18n="theme_light"></button>
+            <button type="button" class="seg-btn" data-theme-val="dark" data-i18n="theme_dark"></button>
+            <button type="button" class="seg-btn" data-theme-val="system" data-i18n="theme_system"></button>
+          </div>
+        </div>
+        <button class="row link" type="button" data-open="page-language"><span><strong data-i18n="language"></strong><small id="lang-summary" class="muted"></small></span><svg class="chev flip" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </section>
+
+      <h3 data-i18n="account"></h3>
+      <section class="card toggles">
+        <div class="row"><span><strong data-i18n="plan"></strong><small id="acc-plan" class="muted"></small></span></div>
+        <div class="row"><span><strong data-i18n="devices"></strong><small class="muted" data-i18n="devices_desc"></small></span><strong id="acc-devices"></strong></div>
+        <div class="row"><strong data-i18n="member_since"></strong><span id="acc-since" class="muted"></span></div>
+        <a class="row link" target="_blank" rel="noopener noreferrer" data-href="WEBSITE_URL"><span><strong data-i18n="manage_account"></strong><small class="muted" data-i18n="manage_account_desc"></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+        <button id="logout" class="row link" type="button"><strong data-i18n="log_out"></strong></button>
+        <button id="delete" class="row link danger" type="button"><span><strong data-i18n="delete_account"></strong><small class="muted" data-i18n="delete_account_desc"></small></span></button>
+      </section>
+
+      <h3 data-i18n="support"></h3>
+      <section class="card toggles">
+        <a class="row link" target="_blank" rel="noopener noreferrer" data-href="HELP_URL"><strong data-i18n="help_center"></strong></a>
+        <a class="row link" target="_blank" rel="noopener noreferrer" data-href="SUPPORT_EMAIL"><strong data-i18n="contact_support"></strong></a>
+        <a class="row link" target="_blank" rel="noopener noreferrer" data-href="PRIVACY_URL"><strong data-i18n="privacy_policy"></strong></a>
+        <button id="reset" class="row link" type="button"><strong data-i18n="reset_vpn"></strong></button>
+      </section>
+      <p id="version" class="muted tiny center"></p>
+    </main>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn on" data-tab="home"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/></svg><span data-i18n="tab_vpn"></span></button>
+      <button type="button" class="tab-btn" data-tab="locations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg><span data-i18n="locations"></span></button>
+      <button type="button" class="tab-btn" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i18n="settings"></span></button>
+    </nav>
+  </div>
+
+  <!-- ============================================================ sub pages -->
+  <main id="page-language" class="view page hidden">
+    <header class="top">
+      <button class="icon-btn" type="button" data-close data-i18n-title="back"><svg class="flip" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="title" data-i18n="language"></span><span class="icon-btn ghost"></span>
+    </header>
+    <ul id="lang-list" class="list"></ul>
+  </main>
+
+  <main id="page-bypass" class="view page hidden">
+    <header class="top">
+      <button class="icon-btn" type="button" data-close data-i18n-title="back"><svg class="flip" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="title" data-i18n="bypass_sites"></span><span class="icon-btn ghost"></span>
+    </header>
+    <p class="muted small" data-i18n="bypass_sites_desc"></p>
+    <textarea id="bypass-text" class="input area" spellcheck="false" dir="ltr" placeholder="bank.com, *.example.org"></textarea>
+    <button id="bypass-save" class="btn" type="button" data-i18n="save"></button>
+  </main>
+
+  <!-- ============================================================ dialog -->
+  <div id="dialog" class="scrim hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <h3 id="dialog-title"></h3>
+      <p id="dialog-body" class="muted"></p>
+      <div class="actions">
+        <button id="dialog-cancel" class="btn ghost" type="button" data-i18n="cancel"></button>
+        <button id="dialog-ok" class="btn" type="button"></button>
+      </div>
+    </div>
+  </div>
 
   <script src="config.js"></script>
+  <script src="lib/i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -5,8 +5,10 @@
  *   POST /api/app/v1/signup                 {username, password}
  *   POST /api/app/v1/auth/google            {idToken}            (Android Credential Manager)
  *   POST /api/app/v1/auth/apple             {idToken}            (iOS, Sign in with Apple)
- *   GET  /api/app/v1/auth/apple/start       web flow for Android (opens appleid.apple.com)
- *   POST /api/app/v1/auth/apple/callback    Apple form_post → redirect to opsvpn://auth?code=…
+ *   GET  /api/app/v1/auth/apple/start       web flow (opens appleid.apple.com); ?return= picks where
+ *                                           the code goes: the app scheme (default), a browser
+ *                                           extension's identity redirect URL or a desktop loopback URL
+ *   POST /api/app/v1/auth/apple/callback    Apple form_post → redirect to <return>?code=…
  *   POST /api/app/v1/auth/exchange          {code} → credentials (one-time, 2 minutes)
  *   POST /api/app/v1/account/delete         {username, password}
  *
@@ -35,6 +37,13 @@ export interface AppAuthDeps {
 
 const USER_RE = /^[A-Za-z0-9._-]{3,32}$/;
 const APP_SCHEME = 'opsvpn://auth';
+/** Other places a finished web sign-in may send its one-time code. Exact shapes only. */
+const RETURN_URLS = [
+  /^https:\/\/[a-p]{32}\.chromiumapp\.org\/$/, // Chrome / Edge / Brave extension (identity.getRedirectURL)
+  /^https:\/\/[0-9a-f]{40}\.extensions\.allizom\.org\/$/, // Firefox extension
+  /^http:\/\/127\.0\.0\.1:\d{4,5}\/oauth$/, // desktop apps: loopback redirect (RFC 8252)
+];
+const allowedReturn = (url: unknown) => (typeof url === 'string' && RETURN_URLS.some((re) => re.test(url)) ? url : APP_SCHEME);
 
 // ------------------------------------------------------------------ JWKS / JWT
 interface Jwk {
@@ -96,7 +105,7 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
   const signupIpLimiter = new FailureLimiter(5, 60 * 60_000); // 5 new accounts / IP / hour
   const socialIpLimiter = new FailureLimiter(30, 15 * 60_000);
   const deleteIpLimiter = new FailureLimiter(10, 15 * 60_000);
-  const appleStates = new Map<string, { nonce: string; expires: number }>();
+  const appleStates = new Map<string, { nonce: string; returnTo: string; expires: number }>();
   const oneTimeCodes = new Map<string, { username: string; password: string; created: boolean; expires: number }>();
   setInterval(() => {
     const now = Date.now();
@@ -234,13 +243,13 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
     return socialAccount(req, 'apple', claims);
   });
 
-  // Android has no native Apple sign-in: open this URL in a Custom Tab.
-  app.get('/api/app/v1/auth/apple/start', async (_req, reply) => {
+  // Android, desktop apps and browser extensions have no native Apple sign-in: they open this URL.
+  app.get<{ Querystring: { return?: string } }>('/api/app/v1/auth/apple/start', async (req, reply) => {
     const s = cfg();
     if (!s.appleClientIds.length || !s.publicUrl) throw error(403, 'Apple sign-in is not enabled');
     const state = crypto.randomBytes(18).toString('base64url');
     const nonce = crypto.randomBytes(18).toString('base64url');
-    appleStates.set(state, { nonce, expires: Date.now() + 10 * 60_000 });
+    appleStates.set(state, { nonce, returnTo: allowedReturn(req.query?.return), expires: Date.now() + 10 * 60_000 });
     const q = new URLSearchParams({
       client_id: s.appleClientIds[0],
       redirect_uri: appleRedirectUri(),
@@ -254,10 +263,10 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
   });
 
   app.post<{ Body: Record<string, string> }>('/api/app/v1/auth/apple/callback', async (req, reply) => {
-    const back = (params: Record<string, string>) => reply.redirect(`${APP_SCHEME}?${new URLSearchParams(params)}`);
     const body = req.body || {};
     const pending = body.state ? appleStates.get(body.state) : undefined;
     if (body.state) appleStates.delete(body.state);
+    const back = (params: Record<string, string>) => reply.redirect(`${pending?.returnTo ?? APP_SCHEME}?${new URLSearchParams(params)}`);
     if (body.error) return back({ error: body.error === 'user_cancelled_authorize' ? 'cancelled' : 'apple_error' });
     if (!pending || pending.expires < Date.now() || !body.id_token) return back({ error: 'expired' });
     try {
