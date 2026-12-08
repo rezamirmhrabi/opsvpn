@@ -16,13 +16,12 @@ val VpnProtocol.isAvailable: Boolean
     get() = when (this) {
         VpnProtocol.WIREGUARD -> true
         VpnProtocol.IKEV2 -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-        VpnProtocol.OPENVPN_UDP, VpnProtocol.OPENVPN_TCP -> DefaultOpenVpnBridge.isNativeLibraryLoaded()
-        VpnProtocol.OPENCONNECT -> DefaultOpenConnectBridge.isNativeLibraryLoaded()
+        VpnProtocol.OPENVPN_UDP, VpnProtocol.OPENVPN_TCP, VpnProtocol.OPENCONNECT -> NativeCores.supported
     }
 
 /** Why [isAvailable] is false, for the UI. */
 val VpnProtocol.unavailableReason: String
-    get() = if (this == VpnProtocol.IKEV2) "Needs Android 11+" else "Coming soon on Android"
+    get() = if (this == VpnProtocol.IKEV2) "Needs Android 11+" else "Not supported on this device"
 
 sealed class VpnState {
     data object Disconnected : VpnState()
