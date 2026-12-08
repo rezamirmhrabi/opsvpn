@@ -207,5 +207,10 @@
  "signed_in_as": "Connecté en tant que %1$s",
  "finish_in_browser": "Terminez la connexion dans votre navigateur…",
  "kill_switch_ext_desc": "Si le serveur VPN est injoignable, bloquer la navigation au lieu de se connecter directement",
- "err_signin_cancelled": "La connexion a été annulée."
+ "err_signin_cancelled": "La connexion a été annulée.",
+ "version_line_windows": "OpsVPN pour Windows · version %1$s",
+ "proto_ikev2_win_tag": "Intégré à Windows",
+ "proto_ikev2_win_desc": "Intégré à Windows. Se reconnecte rapidement quand vous changez de réseau.",
+ "kill_switch_win_desc": "Bloquer tout trafic Internet hors du VPN, y compris pendant la reconnexion",
+ "signin_done": "Vous êtes connecté. Vous pouvez fermer cet onglet et revenir à OpsVPN."
 }

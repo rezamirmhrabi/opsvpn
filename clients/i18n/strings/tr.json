@@ -207,5 +207,10 @@
  "signed_in_as": "%1$s olarak giriş yapıldı",
  "finish_in_browser": "Girişi tarayıcında tamamla…",
  "kill_switch_ext_desc": "VPN sunucusuna ulaşılamazsa doğrudan bağlanmak yerine taramayı engelle",
- "err_signin_cancelled": "Giriş iptal edildi."
+ "err_signin_cancelled": "Giriş iptal edildi.",
+ "version_line_windows": "Windows için OpsVPN · sürüm %1$s",
+ "proto_ikev2_win_tag": "Windows’a yerleşik",
+ "proto_ikev2_win_desc": "Windows’a yerleşik. Ağ değiştirdiğinizde hızla yeniden bağlanır.",
+ "kill_switch_win_desc": "VPN dışındaki tüm internet trafiğini engelle, yeniden bağlanırken de",
+ "signin_done": "Giriş yaptınız. Bu sekmeyi kapatıp OpsVPN’e dönebilirsiniz."
 }

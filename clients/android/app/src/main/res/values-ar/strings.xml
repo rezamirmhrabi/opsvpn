@@ -222,4 +222,9 @@
     <string name="finish_in_browser">أكمل تسجيل الدخول في متصفحك…</string>
     <string name="kill_switch_ext_desc">إذا تعذّر الوصول إلى خادم VPN، احظر التصفح بدلًا من الاتصال المباشر</string>
     <string name="err_signin_cancelled">أُلغي تسجيل الدخول.</string>
+    <string name="version_line_windows">OpsVPN لنظام Windows · الإصدار %1$s</string>
+    <string name="proto_ikev2_win_tag">مدمج في Windows</string>
+    <string name="proto_ikev2_win_desc">مدمج في Windows. يعيد الاتصال بسرعة عند تغيير الشبكة.</string>
+    <string name="kill_switch_win_desc">حظر كل حركة الإنترنت خارج VPN، حتى أثناء إعادة الاتصال</string>
+    <string name="signin_done">تم تسجيل دخولك. يمكنك إغلاق علامة التبويب هذه والعودة إلى OpsVPN.</string>
 </resources>

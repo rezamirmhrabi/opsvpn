@@ -207,5 +207,10 @@
  "signed_in_as": "Angemeldet als %1$s",
  "finish_in_browser": "Schließe die Anmeldung in deinem Browser ab…",
  "kill_switch_ext_desc": "Wenn der VPN-Server nicht erreichbar ist, Surfen sperren statt direkt zu verbinden",
- "err_signin_cancelled": "Die Anmeldung wurde abgebrochen."
+ "err_signin_cancelled": "Die Anmeldung wurde abgebrochen.",
+ "version_line_windows": "OpsVPN für Windows · Version %1$s",
+ "proto_ikev2_win_tag": "In Windows integriert",
+ "proto_ikev2_win_desc": "In Windows integriert. Verbindet sich beim Netzwerkwechsel schnell neu.",
+ "kill_switch_win_desc": "Sämtlichen Internetverkehr außerhalb des VPN blockieren, auch beim Neuverbinden",
+ "signin_done": "Sie sind angemeldet. Sie können diesen Tab schließen und zu OpsVPN zurückkehren."
 }

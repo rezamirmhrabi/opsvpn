@@ -207,5 +207,10 @@
  "signed_in_as": "Accesso come %1$s",
  "finish_in_browser": "Completa l’accesso nel browser…",
  "kill_switch_ext_desc": "Se il server VPN non è raggiungibile, blocca la navigazione invece di connetterti direttamente",
- "err_signin_cancelled": "Accesso annullato."
+ "err_signin_cancelled": "Accesso annullato.",
+ "version_line_windows": "OpsVPN per Windows · versione %1$s",
+ "proto_ikev2_win_tag": "Integrato in Windows",
+ "proto_ikev2_win_desc": "Integrato in Windows. Si riconnette rapidamente quando cambi rete.",
+ "kill_switch_win_desc": "Blocca tutto il traffico Internet fuori dalla VPN, anche durante la riconnessione",
+ "signin_done": "Hai effettuato l’accesso. Puoi chiudere questa scheda e tornare a OpsVPN."
 }

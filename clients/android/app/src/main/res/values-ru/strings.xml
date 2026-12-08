@@ -216,4 +216,9 @@
     <string name="finish_in_browser">Завершите вход в браузере…</string>
     <string name="kill_switch_ext_desc">Если VPN-сервер недоступен, блокировать сайты, а не подключаться напрямую</string>
     <string name="err_signin_cancelled">Вход отменён.</string>
+    <string name="version_line_windows">OpsVPN для Windows · версия %1$s</string>
+    <string name="proto_ikev2_win_tag">Встроен в Windows</string>
+    <string name="proto_ikev2_win_desc">Встроен в Windows. Быстро переподключается при смене сети.</string>
+    <string name="kill_switch_win_desc">Блокировать весь интернет-трафик вне VPN, в том числе при переподключении</string>
+    <string name="signin_done">Вы вошли. Можно закрыть эту вкладку и вернуться в OpsVPN.</string>
 </resources>

@@ -9,6 +9,8 @@
  *                                           the code goes: the app scheme (default), a browser
  *                                           extension's identity redirect URL or a desktop loopback URL
  *   POST /api/app/v1/auth/apple/callback    Apple form_post → redirect to <return>?code=…
+ *   GET  /api/app/v1/auth/google/start      web flow for desktop apps (opens accounts.google.com); ?return=
+ *   POST /api/app/v1/auth/google/callback   Google form_post → redirect to <return>?code=…
  *   POST /api/app/v1/auth/exchange          {code} → credentials (one-time, 2 minutes)
  *   POST /api/app/v1/account/delete         {username, password}
  *
@@ -41,7 +43,7 @@ const APP_SCHEME = 'opsvpn://auth';
 const RETURN_URLS = [
   /^https:\/\/[a-p]{32}\.chromiumapp\.org\/$/, // Chrome / Edge / Brave extension (identity.getRedirectURL)
   /^https:\/\/[0-9a-f]{40}\.extensions\.allizom\.org\/$/, // Firefox extension
-  /^http:\/\/127\.0\.0\.1:\d{4,5}\/oauth$/, // desktop apps: loopback redirect (RFC 8252)
+  /^http:\/\/127\.0\.0\.1:\d{4,5}\/oauth\/[A-Za-z0-9_-]{22,64}$/, // desktop apps: loopback redirect (RFC 8252), random path per attempt
 ];
 const allowedReturn = (url: unknown) => (typeof url === 'string' && RETURN_URLS.some((re) => re.test(url)) ? url : APP_SCHEME);
 
@@ -106,10 +108,12 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
   const socialIpLimiter = new FailureLimiter(30, 15 * 60_000);
   const deleteIpLimiter = new FailureLimiter(10, 15 * 60_000);
   const appleStates = new Map<string, { nonce: string; returnTo: string; expires: number }>();
+  const googleStates = new Map<string, { nonce: string; returnTo: string; expires: number }>();
   const oneTimeCodes = new Map<string, { username: string; password: string; created: boolean; expires: number }>();
   setInterval(() => {
     const now = Date.now();
     for (const [k, v] of appleStates) if (v.expires < now) appleStates.delete(k);
+    for (const [k, v] of googleStates) if (v.expires < now) googleStates.delete(k);
     for (const [k, v] of oneTimeCodes) if (v.expires < now) oneTimeCodes.delete(k);
   }, 60_000).unref();
 
@@ -179,6 +183,7 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
     return { username, password, created: true };
   }
 
+  const googleRedirectUri = () => `${cfg().publicUrl.replace(/\/+$/, '')}/api/app/v1/auth/google/callback`;
   const appleRedirectUri = () => `${cfg().publicUrl.replace(/\/+$/, '')}/api/app/v1/auth/apple/callback`;
 
   // ---------------------------------------------------------------- config
@@ -225,6 +230,50 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
       throw error(401, 'Google sign-in failed');
     }
     return socialAccount(req, 'google', claims);
+  });
+
+  // Desktop apps have no Google SDK: they open this URL in the browser (OpenID Connect, form_post).
+  app.get<{ Querystring: { return?: string } }>('/api/app/v1/auth/google/start', async (req, reply) => {
+    const s = cfg();
+    if (!s.googleClientIds.length || !s.publicUrl) throw error(403, 'Google sign-in is not enabled');
+    if (googleStates.size > 5000) throw error(429, 'Too many sign-ins in progress, try again later');
+    const state = crypto.randomBytes(18).toString('base64url');
+    const nonce = crypto.randomBytes(18).toString('base64url');
+    googleStates.set(state, { nonce, returnTo: allowedReturn(req.query?.return), expires: Date.now() + 10 * 60_000 });
+    const q = new URLSearchParams({
+      client_id: s.googleClientIds[0],
+      redirect_uri: googleRedirectUri(),
+      response_type: 'id_token',
+      response_mode: 'form_post',
+      scope: 'openid email',
+      prompt: 'select_account',
+      state,
+      nonce,
+    });
+    return reply.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
+  });
+
+  app.post<{ Body: Record<string, string> }>('/api/app/v1/auth/google/callback', async (req, reply) => {
+    const body = req.body || {};
+    const pending = body.state ? googleStates.get(body.state) : undefined;
+    if (body.state) googleStates.delete(body.state);
+    const back = (params: Record<string, string>) => reply.redirect(`${pending?.returnTo ?? APP_SCHEME}?${new URLSearchParams(params)}`);
+    if (body.error) return back({ error: body.error === 'access_denied' ? 'cancelled' : 'google_error' });
+    if (!pending || pending.expires < Date.now() || !body.id_token) return back({ error: 'expired' });
+    if (socialIpLimiter.blocked(req.ip)) return back({ error: 'too_many' });
+    try {
+      const claims = await verifyIdToken(body.id_token, GOOGLE.jwks, GOOGLE.iss, cfg().googleClientIds);
+      if (claims.nonce !== pending.nonce) throw new Error('nonce mismatch');
+      if (claims.email && claims.email_verified !== true && claims.email_verified !== 'true') claims.email = undefined;
+      const creds = await socialAccount(req, 'google', claims);
+      const code = crypto.randomBytes(24).toString('base64url');
+      oneTimeCodes.set(code, { ...creds, expires: Date.now() + 2 * 60_000 });
+      return back({ code });
+    } catch (e) {
+      socialIpLimiter.fail(req.ip);
+      audit(req, 'app.google.login', undefined, false, e instanceof Error ? e.message : 'invalid');
+      return back({ error: 'google_failed' });
+    }
   });
 
   // ----------------------------------------------------------------- Apple

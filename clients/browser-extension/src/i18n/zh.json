@@ -204,5 +204,10 @@
  "signed_in_as": "已登录：%1$s",
  "finish_in_browser": "请在浏览器中完成登录…",
  "kill_switch_ext_desc": "无法连接 VPN 服务器时，阻止浏览而不是直接连接",
- "err_signin_cancelled": "已取消登录。"
+ "err_signin_cancelled": "已取消登录。",
+ "version_line_windows": "OpsVPN Windows 版 · 版本 %1$s",
+ "proto_ikev2_win_tag": "Windows 内置",
+ "proto_ikev2_win_desc": "Windows 内置。切换网络时可快速重连。",
+ "kill_switch_win_desc": "阻止 VPN 之外的所有网络流量，重连期间也不例外",
+ "signin_done": "您已登录。可以关闭此标签页并返回 OpsVPN。"
 }

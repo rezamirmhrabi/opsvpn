@@ -204,5 +204,10 @@
  "signed_in_as": "%1$s でログイン中",
  "finish_in_browser": "ブラウザでログインを完了してください…",
  "kill_switch_ext_desc": "VPN サーバーに接続できない場合、直接接続せずにブラウジングをブロック",
- "err_signin_cancelled": "ログインはキャンセルされました。"
+ "err_signin_cancelled": "ログインはキャンセルされました。",
+ "version_line_windows": "OpsVPN for Windows · バージョン %1$s",
+ "proto_ikev2_win_tag": "Windows に標準搭載",
+ "proto_ikev2_win_desc": "Windows に標準搭載。ネットワークを切り替えてもすぐに再接続します。",
+ "kill_switch_win_desc": "VPN 外のすべての通信をブロック（再接続中も）",
+ "signin_done": "サインインしました。このタブを閉じて OpsVPN に戻ってください。"
 }

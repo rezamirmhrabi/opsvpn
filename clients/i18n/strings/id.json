@@ -204,5 +204,10 @@
  "signed_in_as": "Masuk sebagai %1$s",
  "finish_in_browser": "Selesaikan proses masuk di browser Anda…",
  "kill_switch_ext_desc": "Jika server VPN tidak dapat dijangkau, blokir penjelajahan alih-alih terhubung langsung",
- "err_signin_cancelled": "Proses masuk dibatalkan."
+ "err_signin_cancelled": "Proses masuk dibatalkan.",
+ "version_line_windows": "OpsVPN untuk Windows · versi %1$s",
+ "proto_ikev2_win_tag": "Bawaan Windows",
+ "proto_ikev2_win_desc": "Bawaan Windows. Cepat tersambung ulang saat Anda berganti jaringan.",
+ "kill_switch_win_desc": "Blokir semua lalu lintas internet di luar VPN, juga saat tersambung ulang",
+ "signin_done": "Anda sudah masuk. Anda bisa menutup tab ini dan kembali ke OpsVPN."
 }

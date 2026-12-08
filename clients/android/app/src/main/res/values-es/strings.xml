@@ -210,4 +210,9 @@
     <string name="finish_in_browser">Termina de iniciar sesión en tu navegador…</string>
     <string name="kill_switch_ext_desc">Si no se puede contactar con el servidor VPN, bloquear la navegación en lugar de conectar directamente</string>
     <string name="err_signin_cancelled">Se canceló el inicio de sesión.</string>
+    <string name="version_line_windows">OpsVPN para Windows · versión %1$s</string>
+    <string name="proto_ikev2_win_tag">Integrado en Windows</string>
+    <string name="proto_ikev2_win_desc">Integrado en Windows. Se reconecta rápido al cambiar de red.</string>
+    <string name="kill_switch_win_desc">Bloquear todo el tráfico de internet fuera de la VPN, también al reconectar</string>
+    <string name="signin_done">Has iniciado sesión. Puedes cerrar esta pestaña y volver a OpsVPN.</string>
 </resources>

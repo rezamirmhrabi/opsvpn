@@ -219,5 +219,10 @@
  "signed_in_as": "تم تسجيل الدخول باسم %1$s",
  "finish_in_browser": "أكمل تسجيل الدخول في متصفحك…",
  "kill_switch_ext_desc": "إذا تعذّر الوصول إلى خادم VPN، احظر التصفح بدلًا من الاتصال المباشر",
- "err_signin_cancelled": "أُلغي تسجيل الدخول."
+ "err_signin_cancelled": "أُلغي تسجيل الدخول.",
+ "version_line_windows": "OpsVPN لنظام Windows · الإصدار %1$s",
+ "proto_ikev2_win_tag": "مدمج في Windows",
+ "proto_ikev2_win_desc": "مدمج في Windows. يعيد الاتصال بسرعة عند تغيير الشبكة.",
+ "kill_switch_win_desc": "حظر كل حركة الإنترنت خارج VPN، حتى أثناء إعادة الاتصال",
+ "signin_done": "تم تسجيل دخولك. يمكنك إغلاق علامة التبويب هذه والعودة إلى OpsVPN."
 }

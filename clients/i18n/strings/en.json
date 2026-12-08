@@ -207,5 +207,10 @@
  "signed_in_as": "Signed in as %1$s",
  "finish_in_browser": "Finish signing in in your browser…",
  "kill_switch_ext_desc": "If the VPN server can’t be reached, block browsing instead of connecting directly",
- "err_signin_cancelled": "Sign-in was cancelled."
+ "err_signin_cancelled": "Sign-in was cancelled.",
+ "version_line_windows": "OpsVPN for Windows · version %1$s",
+ "proto_ikev2_win_tag": "Built into Windows",
+ "proto_ikev2_win_desc": "Built into Windows. Reconnects quickly when you switch networks.",
+ "kill_switch_win_desc": "Block all internet traffic outside the VPN, also while it reconnects",
+ "signin_done": "You are signed in. You can close this tab and go back to OpsVPN."
 }

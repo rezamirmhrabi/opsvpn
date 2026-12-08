@@ -210,4 +210,9 @@
     <string name="finish_in_browser">Terminez la connexion dans votre navigateur…</string>
     <string name="kill_switch_ext_desc">Si le serveur VPN est injoignable, bloquer la navigation au lieu de se connecter directement</string>
     <string name="err_signin_cancelled">La connexion a été annulée.</string>
+    <string name="version_line_windows">OpsVPN pour Windows · version %1$s</string>
+    <string name="proto_ikev2_win_tag">Intégré à Windows</string>
+    <string name="proto_ikev2_win_desc">Intégré à Windows. Se reconnecte rapidement quand vous changez de réseau.</string>
+    <string name="kill_switch_win_desc">Bloquer tout trafic Internet hors du VPN, y compris pendant la reconnexion</string>
+    <string name="signin_done">Vous êtes connecté. Vous pouvez fermer cet onglet et revenir à OpsVPN.</string>
 </resources>

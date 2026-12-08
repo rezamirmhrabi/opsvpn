@@ -207,4 +207,9 @@
     <string name="finish_in_browser">Selesaikan proses masuk di browser Anda…</string>
     <string name="kill_switch_ext_desc">Jika server VPN tidak dapat dijangkau, blokir penjelajahan alih-alih terhubung langsung</string>
     <string name="err_signin_cancelled">Proses masuk dibatalkan.</string>
+    <string name="version_line_windows">OpsVPN untuk Windows · versi %1$s</string>
+    <string name="proto_ikev2_win_tag">Bawaan Windows</string>
+    <string name="proto_ikev2_win_desc">Bawaan Windows. Cepat tersambung ulang saat Anda berganti jaringan.</string>
+    <string name="kill_switch_win_desc">Blokir semua lalu lintas internet di luar VPN, juga saat tersambung ulang</string>
+    <string name="signin_done">Anda sudah masuk. Anda bisa menutup tab ini dan kembali ke OpsVPN.</string>
 </resources>

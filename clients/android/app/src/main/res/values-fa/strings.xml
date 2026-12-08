@@ -210,4 +210,9 @@
     <string name="finish_in_browser">ورود را در مرورگر تکمیل کنید…</string>
     <string name="kill_switch_ext_desc">اگر سرور VPN در دسترس نبود، به‌جای اتصال مستقیم، مرور مسدود شود</string>
     <string name="err_signin_cancelled">ورود لغو شد.</string>
+    <string name="version_line_windows">OpsVPN برای ویندوز · نسخه‌ی %1$s</string>
+    <string name="proto_ikev2_win_tag">داخلی ویندوز</string>
+    <string name="proto_ikev2_win_desc">داخلی ویندوز. هنگام تغییر شبکه سریع دوباره وصل می‌شود.</string>
+    <string name="kill_switch_win_desc">همه‌ی ترافیک اینترنت بیرون از VPN را مسدود کن، حتی هنگام اتصال مجدد</string>
+    <string name="signin_done">وارد شدید. می‌توانید این برگه را ببندید و به OpsVPN برگردید.</string>
 </resources>

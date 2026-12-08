@@ -210,4 +210,9 @@
     <string name="finish_in_browser">Girişi tarayıcında tamamla…</string>
     <string name="kill_switch_ext_desc">VPN sunucusuna ulaşılamazsa doğrudan bağlanmak yerine taramayı engelle</string>
     <string name="err_signin_cancelled">Giriş iptal edildi.</string>
+    <string name="version_line_windows">Windows için OpsVPN · sürüm %1$s</string>
+    <string name="proto_ikev2_win_tag">Windows’a yerleşik</string>
+    <string name="proto_ikev2_win_desc">Windows’a yerleşik. Ağ değiştirdiğinizde hızla yeniden bağlanır.</string>
+    <string name="kill_switch_win_desc">VPN dışındaki tüm internet trafiğini engelle, yeniden bağlanırken de</string>
+    <string name="signin_done">Giriş yaptınız. Bu sekmeyi kapatıp OpsVPN’e dönebilirsiniz.</string>
 </resources>

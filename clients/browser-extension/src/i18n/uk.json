@@ -213,5 +213,10 @@
  "signed_in_as": "Вхід як %1$s",
  "finish_in_browser": "Завершіть вхід у браузері…",
  "kill_switch_ext_desc": "Якщо VPN-сервер недоступний, блокувати сайти, а не підключатися напряму",
- "err_signin_cancelled": "Вхід скасовано."
+ "err_signin_cancelled": "Вхід скасовано.",
+ "version_line_windows": "OpsVPN для Windows · версія %1$s",
+ "proto_ikev2_win_tag": "Вбудований у Windows",
+ "proto_ikev2_win_desc": "Вбудований у Windows. Швидко перепідключається під час зміни мережі.",
+ "kill_switch_win_desc": "Блокувати весь інтернет-трафік поза VPN, також під час перепідключення",
+ "signin_done": "Ви увійшли. Можна закрити цю вкладку й повернутися до OpsVPN."
 }

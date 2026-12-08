@@ -207,4 +207,9 @@
     <string name="finish_in_browser">브라우저에서 로그인을 완료하세요…</string>
     <string name="kill_switch_ext_desc">VPN 서버에 연결할 수 없으면 직접 연결하지 않고 브라우징을 차단</string>
     <string name="err_signin_cancelled">로그인이 취소되었습니다.</string>
+    <string name="version_line_windows">Windows용 OpsVPN · 버전 %1$s</string>
+    <string name="proto_ikev2_win_tag">Windows 기본 제공</string>
+    <string name="proto_ikev2_win_desc">Windows 기본 제공. 네트워크를 바꿔도 빠르게 다시 연결됩니다.</string>
+    <string name="kill_switch_win_desc">재연결 중에도 VPN 밖의 모든 인터넷 트래픽을 차단</string>
+    <string name="signin_done">로그인되었습니다. 이 탭을 닫고 OpsVPN으로 돌아가세요.</string>
 </resources>

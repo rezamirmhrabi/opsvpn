@@ -207,4 +207,9 @@
     <string name="finish_in_browser">ブラウザでログインを完了してください…</string>
     <string name="kill_switch_ext_desc">VPN サーバーに接続できない場合、直接接続せずにブラウジングをブロック</string>
     <string name="err_signin_cancelled">ログインはキャンセルされました。</string>
+    <string name="version_line_windows">OpsVPN for Windows · バージョン %1$s</string>
+    <string name="proto_ikev2_win_tag">Windows に標準搭載</string>
+    <string name="proto_ikev2_win_desc">Windows に標準搭載。ネットワークを切り替えてもすぐに再接続します。</string>
+    <string name="kill_switch_win_desc">VPN 外のすべての通信をブロック（再接続中も）</string>
+    <string name="signin_done">サインインしました。このタブを閉じて OpsVPN に戻ってください。</string>
 </resources>

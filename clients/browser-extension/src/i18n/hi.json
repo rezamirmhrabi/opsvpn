@@ -207,5 +207,10 @@
  "signed_in_as": "%1$s के रूप में साइन इन",
  "finish_in_browser": "अपने ब्राउज़र में साइन इन पूरा करें…",
  "kill_switch_ext_desc": "VPN सर्वर तक न पहुँच पाने पर सीधे कनेक्ट करने के बजाय ब्राउज़िंग रोकें",
- "err_signin_cancelled": "साइन इन रद्द कर दिया गया।"
+ "err_signin_cancelled": "साइन इन रद्द कर दिया गया।",
+ "version_line_windows": "Windows के लिए OpsVPN · संस्करण %1$s",
+ "proto_ikev2_win_tag": "Windows में अंतर्निहित",
+ "proto_ikev2_win_desc": "Windows में अंतर्निहित। नेटवर्क बदलने पर तुरंत फिर से जुड़ता है।",
+ "kill_switch_win_desc": "VPN के बाहर का सारा इंटरनेट ट्रैफ़िक रोकें, फिर से जुड़ते समय भी",
+ "signin_done": "आप साइन इन हो गए हैं। आप यह टैब बंद करके OpsVPN पर लौट सकते हैं।"
 }

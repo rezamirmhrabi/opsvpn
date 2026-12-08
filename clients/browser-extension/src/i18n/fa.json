@@ -207,5 +207,10 @@
  "signed_in_as": "وارد شده با %1$s",
  "finish_in_browser": "ورود را در مرورگر تکمیل کنید…",
  "kill_switch_ext_desc": "اگر سرور VPN در دسترس نبود، به‌جای اتصال مستقیم، مرور مسدود شود",
- "err_signin_cancelled": "ورود لغو شد."
+ "err_signin_cancelled": "ورود لغو شد.",
+ "version_line_windows": "OpsVPN برای ویندوز · نسخه‌ی %1$s",
+ "proto_ikev2_win_tag": "داخلی ویندوز",
+ "proto_ikev2_win_desc": "داخلی ویندوز. هنگام تغییر شبکه سریع دوباره وصل می‌شود.",
+ "kill_switch_win_desc": "همه‌ی ترافیک اینترنت بیرون از VPN را مسدود کن، حتی هنگام اتصال مجدد",
+ "signin_done": "وارد شدید. می‌توانید این برگه را ببندید و به OpsVPN برگردید."
 }
