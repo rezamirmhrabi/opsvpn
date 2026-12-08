@@ -13,8 +13,8 @@ android {
         applicationId = "com.opsvpn.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
 
         // VPN node API (login, servers, WireGuard, profiles)
         buildConfigField("String", "API_BASE_URL", "\"https://opsvpn.tech:9444/api/v1/\"")

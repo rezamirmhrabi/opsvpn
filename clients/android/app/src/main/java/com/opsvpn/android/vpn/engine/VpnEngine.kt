@@ -1,14 +1,16 @@
 package com.opsvpn.android.vpn.engine
 
 import android.os.Build
+import com.opsvpn.android.R
 import kotlinx.coroutines.flow.StateFlow
 
-enum class VpnProtocol(val id: String, val displayName: String, val subtitle: String) {
-    WIREGUARD("wireguard", "WireGuard", "Fastest • Curve25519 • UDP 51820"),
-    IKEV2("ikev2", "IKEv2 / IPsec", "Native OS • Android 11+ • UDP 500/4500"),
-    OPENVPN_UDP("openvpn_udp", "OpenVPN (UDP)", "Balanced • UDP 1194 • TLS-crypt"),
-    OPENVPN_TCP("openvpn_tcp", "OpenVPN (TCP)", "Firewall bypass • TCP 8443"),
-    OPENCONNECT("openconnect", "Cisco AnyConnect", "ocserv compatible • TCP/UDP 443")
+/** [tag] is a short translated label; [subtitle] the technical details (not translated). */
+enum class VpnProtocol(val id: String, val displayName: String, val tag: Int, val subtitle: String) {
+    WIREGUARD("wireguard", "WireGuard", R.string.proto_wg_tag, "Curve25519 • UDP 51820"),
+    IKEV2("ikev2", "IKEv2 / IPsec", R.string.proto_ikev2_tag, "UDP 500/4500"),
+    OPENVPN_UDP("openvpn_udp", "OpenVPN (UDP)", R.string.proto_ovpn_udp_tag, "UDP 1194 • TLS-crypt"),
+    OPENVPN_TCP("openvpn_tcp", "OpenVPN (TCP)", R.string.proto_ovpn_tcp_tag, "TCP 8443"),
+    OPENCONNECT("openconnect", "Cisco AnyConnect", R.string.proto_oc_tag, "TCP/UDP 443"),
 }
 
 /** Whether this build/device can actually run the protocol. */
@@ -19,9 +21,9 @@ val VpnProtocol.isAvailable: Boolean
         VpnProtocol.OPENVPN_UDP, VpnProtocol.OPENVPN_TCP, VpnProtocol.OPENCONNECT -> NativeCores.supported
     }
 
-/** Why [isAvailable] is false, for the UI. */
-val VpnProtocol.unavailableReason: String
-    get() = if (this == VpnProtocol.IKEV2) "Needs Android 11+" else "Not supported on this device"
+/** Why [isAvailable] is false, for the UI (string resource). */
+val VpnProtocol.unavailableReason: Int
+    get() = if (this == VpnProtocol.IKEV2) R.string.needs_android11 else R.string.not_supported_device
 
 sealed class VpnState {
     data object Disconnected : VpnState()

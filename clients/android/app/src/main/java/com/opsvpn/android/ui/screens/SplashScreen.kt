@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opsvpn.android.ui.components.OpsLockLogo
 import com.opsvpn.android.ui.theme.*
+import com.opsvpn.android.R
+import androidx.compose.ui.res.stringResource
 
 /**
  * Animated loading screen: the lock drops in with its shackle open, snaps shut,
@@ -80,7 +82,7 @@ fun SplashScreen() {
                 modifier = Modifier.alpha(text.value).graphicsLayer { translationY = (1f - text.value) * 24f },
             )
             Text(
-                "Private. Fast. Yours.",
+                stringResource(R.string.splash_tagline),
                 fontSize = 15.sp,
                 color = c.muted,
                 modifier = Modifier.alpha(text.value).padding(top = 6.dp),

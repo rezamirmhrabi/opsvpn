@@ -1,5 +1,7 @@
 package com.opsvpn.android.vpn.engine
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -48,12 +50,12 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
         val ready = CompletableDeferred<String>()
         try {
             withContext(Dispatchers.IO) {
-                if (!NativeCores.supported) error("Cisco AnyConnect is not available on this device")
+                if (!NativeCores.supported) error(context.tr(R.string.err_protocol_unavailable, "Cisco AnyConnect"))
                 // LibOpenConnect's static initializer calls into JNI, so the
                 // library must be loaded before the first Client is created.
                 NativeCores.loadOpenConnect()
                 val svc = OpsPacketVpnService.awaitInstance(context)
-                OpsPacketVpnService.onRevoked = { client?.stopping = true; client?.cancel(); _state.value = VpnState.Disconnected }
+                OpsPacketVpnService.onRevoked = { client?.stopping = true; client?.safeCancel(); _state.value = VpnState.Disconnected }
                 val c = Client(svc, cfg, ready)
                 client = c
                 worker = thread(name = "openconnect", isDaemon = true) { c.run() }
@@ -61,10 +63,17 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
                 _state.value = VpnState.Connected(cfg.serverName, protocol, ip)
             }
         } catch (t: Throwable) {
-            withContext(Dispatchers.IO) { stopInternal() }
+            val phase = client?.phase ?: R.string.step_reaching
+            val lastError = client?.lastError
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { stopInternal() }
+            // Cancelled by the user or replaced by a new attempt: not an error.
+            if (t is kotlinx.coroutines.CancellationException && t !is kotlinx.coroutines.TimeoutCancellationException) {
+                _state.value = VpnState.Disconnected
+                throw t
+            }
             val msg = if (t is kotlinx.coroutines.TimeoutCancellationException)
-                "Cisco AnyConnect: no answer from the server" + (client?.lastError?.let { " ($it)" } ?: "")
-            else t.message ?: "Cisco AnyConnect connection failed"
+                context.tr(R.string.err_timeout_step, "Cisco AnyConnect", context.tr(phase)) + (lastError?.let { " ($it)" } ?: "")
+            else t.message ?: context.tr(R.string.err_connect_failed, "Cisco AnyConnect")
             _state.value = VpnState.Error(msg)
             throw IllegalStateException(msg, t)
         }
@@ -78,14 +87,14 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
     }
 
     override suspend fun refreshStats() {
-        client?.requestStats()
+        client?.safeRequestStats()
     }
 
     private fun stopInternal() {
         val c = client ?: return
         c.stopping = true
-        c.cancel()
-        worker?.join(3_000)
+        c.safeCancel()
+        worker?.join(5_000)
         runCatching { c.tun?.close() }
         client = null
         worker = null
@@ -99,6 +108,17 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
     ) : LibOpenConnect("OpenConnect VPN Agent (OpsVPN Android)") {
         @Volatile var stopping = false
         @Volatile var lastError: String? = null
+        /** What the connection is doing, reported if it times out. */
+        @Volatile var phase: Int = R.string.step_reaching
+
+        // The native context is freed by destroy() on the worker thread. Calls
+        // from other threads (cancel, stats) must never reach a freed context,
+        // or the whole app crashes in native code.
+        private val life = Any()
+        private var alive = true
+
+        fun safeCancel() = synchronized(life) { if (alive) cancel() }
+        fun safeRequestStats() = synchronized(life) { if (alive) requestStats() }
         @Volatile var tun: ParcelFileDescriptor? = null
         private var passwordTries = 0
         private val host = Uri.parse(cfg.serverUrl).host.orEmpty()
@@ -107,15 +127,20 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
             try {
                 setLogLevel(PRG_INFO)
                 setReportedOS("android")
+                setDPD(20)
                 if (parseURL(cfg.serverUrl) != 0) error("Bad server address ${cfg.serverUrl}")
-                if (obtainCookie() != 0) error(lastError ?: "Login failed")
-                if (makeCSTPConnection() != 0) error(lastError ?: "Could not open the tunnel")
+                phase = R.string.step_signing_in
+                if (obtainCookie() != 0) error(if (stopping) "Cancelled" else lastError ?: context.tr(R.string.err_login_failed))
+                phase = R.string.step_tunnel
+                if (makeCSTPConnection() != 0) error(if (stopping) "Cancelled" else lastError ?: context.tr(R.string.err_connect_failed, "Cisco AnyConnect"))
+                // UDP (DTLS) is tried in the background; traffic already flows over TLS.
                 setupDTLS(60)
+                phase = R.string.step_interface
                 val ip = setupTun()
                 ready.complete(ip)
                 mainloop(300, RECONNECT_INTERVAL_MIN)
                 if (!stopping) {
-                    _state.value = VpnState.Error(lastError ?: "Cisco AnyConnect disconnected")
+                    _state.value = VpnState.Error(lastError ?: context.tr(R.string.err_connection_closed, "Cisco AnyConnect"))
                 }
             } catch (t: Throwable) {
                 if (!ready.isCompleted) ready.completeExceptionally(t)
@@ -123,7 +148,10 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
             } finally {
                 runCatching { tun?.close() }
                 tun = null
-                destroy()
+                synchronized(life) {
+                    alive = false
+                    destroy()
+                }
             }
         }
 
@@ -141,7 +169,7 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
                 domain = info.domain
             }
             val pfd = t.establish(svc, "OpsVPN ${cfg.serverName}", cfg.excludedApps)
-                ?: error("Android refused to create the VPN interface")
+                ?: error(context.tr(R.string.err_vpn_interface))
             if (setupTunFD(pfd.fd) != 0) { pfd.close(); error("Could not attach the VPN interface") }
             runCatching { tun?.close() }
             tun = pfd
@@ -160,7 +188,7 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
                 }
             }
             if (asksPassword && ++passwordTries > 1) {
-                lastError = "Wrong username or password"
+                lastError = context.tr(R.string.err_wrong_credentials)
                 return OC_FORM_RESULT_CANCELLED
             }
             return OC_FORM_RESULT_OK
@@ -173,7 +201,7 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
         }
 
         override fun onValidatePeerCert(msg: String?): Int =
-            if (verifyServerCert()) 0 else { lastError = "Untrusted server certificate"; 1 }
+            if (verifyServerCert()) 0 else { lastError = context.tr(R.string.err_untrusted_cert); 1 }
 
         override fun onProtectSocket(fd: Int) {
             svc.protect(fd)
@@ -220,7 +248,7 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
 
     companion object {
         private const val TAG = "OpenConnectEngine"
-        private const val CONNECT_TIMEOUT_MS = 45_000L
+        private const val CONNECT_TIMEOUT_MS = 60_000L
     }
 }
 

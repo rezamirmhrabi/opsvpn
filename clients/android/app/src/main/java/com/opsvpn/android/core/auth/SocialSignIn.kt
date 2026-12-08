@@ -1,5 +1,7 @@
 package com.opsvpn.android.core.auth
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.app.Activity
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabColorSchemeParams
@@ -28,7 +30,7 @@ object SocialSignIn {
         } catch (e: GetCredentialCancellationException) {
             throw SignInCancelled()
         } catch (e: NoCredentialException) {
-            throw IllegalStateException("No Google account on this device")
+            throw IllegalStateException(activity.tr(R.string.err_no_google_account))
         }
         val credential = result.credential
         if (credential is CustomCredential &&

@@ -1,5 +1,7 @@
 package com.opsvpn.android.vpn.engine
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.content.Context
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
@@ -62,7 +64,7 @@ class OpenVpnEngine(
                 OpsPacketVpnService.onRevoked = { thread { stopInternal() }; _state.value = VpnState.Disconnected }
 
                 val exe = File(context.applicationInfo.nativeLibraryDir, "libovpnexec.so")
-                if (!exe.exists()) error("OpenVPN is not available on this device (${android.os.Build.SUPPORTED_ABIS.firstOrNull()})")
+                if (!exe.exists()) error(context.tr(R.string.err_protocol_unavailable, "OpenVPN"))
 
                 val dir = File(context.filesDir, "openvpn").apply { mkdirs() }
                 val sock = File(context.cacheDir, "ovpn.sock").apply { delete() }
@@ -92,11 +94,15 @@ class OpenVpnEngine(
                 _state.value = VpnState.Connected(cfg.serverName, protocol, ip)
             }
         } catch (t: Throwable) {
-            stopInternal()
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { stopInternal() }
+            if (t is kotlinx.coroutines.CancellationException && t !is kotlinx.coroutines.TimeoutCancellationException) {
+                _state.value = VpnState.Disconnected
+                throw t
+            }
             val msg = when {
                 t is kotlinx.coroutines.TimeoutCancellationException ->
-                    "OpenVPN: no answer from the server" + (lastLog.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
-                else -> t.message ?: "OpenVPN connection failed"
+                    context.tr(R.string.err_timeout, "OpenVPN") + (lastLog.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+                else -> t.message ?: context.tr(R.string.err_connect_failed, "OpenVPN")
             }
             _state.value = VpnState.Error(msg)
             throw IllegalStateException(msg, t)
@@ -213,7 +219,7 @@ class OpenVpnEngine(
                     val pfd = tunCfg.establish(svc, "OpsVPN ${cfg.serverName}", cfg.excludedApps)
                     if (pfd == null) {
                         send("needok 'OPENTUN' cancel")
-                        fail("Android refused to create the VPN interface")
+                        fail(context.tr(R.string.err_vpn_interface))
                         return
                     }
                     send("needok 'OPENTUN' ok", pfd.fileDescriptor)
@@ -230,12 +236,12 @@ class OpenVpnEngine(
             when {
                 line.startsWith(">HOLD:") -> send("hold release")
                 line.startsWith(">PASSWORD:Need 'Auth'") -> {
-                    if (++authTries > 2) { fail("Wrong username or password"); send("signal SIGTERM"); return }
+                    if (++authTries > 2) { fail(context.tr(R.string.err_wrong_credentials)); send("signal SIGTERM"); return }
                     send("username \"Auth\" ${quote(cfg.username)}")
                     send("password \"Auth\" ${quote(cfg.password)}")
                 }
                 line.startsWith(">PASSWORD:Verification Failed") -> {
-                    fail("Wrong username or password")
+                    fail(context.tr(R.string.err_wrong_credentials))
                     send("signal SIGTERM")
                 }
                 line.startsWith(">NEED-OK:Need '") -> {
@@ -253,7 +259,7 @@ class OpenVpnEngine(
                             else _state.value = VpnState.Connected(serverName, protocol, ip)
                         }
                         "RECONNECTING" -> if (connected && !stopping) _state.value = VpnState.Connecting(serverName, protocol)
-                        "EXITING" -> if (!stopping) fail(lastLog.ifBlank { "OpenVPN stopped" })
+                        "EXITING" -> if (!stopping) fail(lastLog.ifBlank { context.tr(R.string.err_connection_closed, "OpenVPN") })
                     }
                 }
                 line.startsWith(">BYTECOUNT:") -> {
@@ -295,7 +301,7 @@ class OpenVpnEngine(
         } catch (t: Throwable) {
             Log.i(TAG, "management closed: ${t.message}")
         }
-        if (!stopping) fail(lastLog.ifBlank { "OpenVPN connection closed" })
+        if (!stopping) fail(lastLog.ifBlank { context.tr(R.string.err_connection_closed, "OpenVPN") })
     }
 
     private fun stopInternal() {

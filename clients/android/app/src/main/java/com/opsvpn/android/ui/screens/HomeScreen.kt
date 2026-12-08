@@ -38,6 +38,8 @@ import com.opsvpn.android.vpn.engine.TrafficStats
 import com.opsvpn.android.vpn.engine.VpnProtocol
 import com.opsvpn.android.vpn.engine.VpnState
 import kotlinx.coroutines.delay
+import com.opsvpn.android.R
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun HomeScreen(
@@ -67,42 +69,42 @@ fun HomeScreen(
             Spacer(Modifier.width(10.dp))
             Text("OpsVPN", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
             Spacer(Modifier.weight(1f))
-            Pill(if (connected) "Protected" else if (connecting) "Connecting" else "Not protected", accent)
+            Pill(if (connected) stringResource(R.string.status_protected) else if (connecting) stringResource(R.string.status_connecting) else stringResource(R.string.status_unprotected), accent)
         }
 
         Spacer(Modifier.height(18.dp))
         Text(
             when (state) {
-                is VpnState.Connected -> "You are protected"
-                is VpnState.Connecting -> "Connecting…"
-                is VpnState.Error -> "Connection failed"
-                else -> "You are not protected"
+                is VpnState.Connected -> stringResource(R.string.headline_protected)
+                is VpnState.Connecting -> stringResource(R.string.headline_connecting)
+                is VpnState.Error -> stringResource(R.string.headline_failed)
+                else -> stringResource(R.string.headline_unprotected)
             },
             style = MaterialTheme.typography.headlineSmall, color = c.ink,
         )
         Spacer(Modifier.height(4.dp))
         if (connected) ConnectedTimer((state as VpnState.Connected).connectedAtMillis)
-        else Text(if (state is VpnState.Error) state.message else "Your IP and traffic are visible", color = if (state is VpnState.Error) Red else c.muted, fontSize = 14.sp, maxLines = 2)
+        else Text(if (state is VpnState.Error) state.message else stringResource(R.string.ip_visible), color = if (state is VpnState.Error) Red else c.muted, fontSize = 14.sp, maxLines = 2)
 
         Spacer(Modifier.height(26.dp))
         PowerButton(connected, connecting, accent, onToggle)
         Spacer(Modifier.height(18.dp))
         Text(
-            if (connected) "Tap to disconnect" else if (connecting) "Tap to cancel" else "Tap to connect",
+            if (connected) stringResource(R.string.tap_disconnect) else if (connecting) stringResource(R.string.tap_cancel) else stringResource(R.string.tap_connect),
             color = c.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium,
         )
 
         if (connected) {
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatChip(Icons.Rounded.ArrowDownward, "Download", formatRate(stats.rxBytesPerSec), Modifier.weight(1f))
-                StatChip(Icons.Rounded.ArrowUpward, "Upload", formatRate(stats.txBytesPerSec), Modifier.weight(1f))
+                StatChip(Icons.Rounded.ArrowDownward, stringResource(R.string.download), formatRate(stats.rxBytesPerSec), Modifier.weight(1f))
+                StatChip(Icons.Rounded.ArrowUpward, stringResource(R.string.upload), formatRate(stats.txBytesPerSec), Modifier.weight(1f))
             }
         }
 
         Spacer(Modifier.height(26.dp))
         OpsCard {
-            ToggleRow("Kill Switch", "Block internet if the VPN drops", Icons.Rounded.Shield, killSwitch, onKillSwitch)
+            ToggleRow(stringResource(R.string.kill_switch), stringResource(R.string.kill_switch_home_desc), Icons.Rounded.Shield, killSwitch, onKillSwitch)
         }
         Spacer(Modifier.height(12.dp))
         LocationCard(server, protocol, latencyMs, state, onChangeLocation, onProtocol)
@@ -144,7 +146,7 @@ private fun PowerButton(connected: Boolean, connecting: Boolean, accent: Color, 
                 .clickable(interactionSource = press, indication = ripple(color = Color.White), onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.PowerSettingsNew, "Connect", tint = Color.White, modifier = Modifier.size(64.dp))
+            Icon(Icons.Rounded.PowerSettingsNew, stringResource(R.string.connect), tint = Color.White, modifier = Modifier.size(64.dp))
         }
     }
 }
@@ -180,19 +182,19 @@ private fun LocationCard(server: ServerNode?, protocol: VpnProtocol, latencyMs: 
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(server?.city?.ifBlank { null } ?: server?.name ?: "Choose a location", color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                Text(server?.let { countryName(it.countryCode) } ?: "Tap to see all servers", color = c.muted, fontSize = 13.sp)
+                Text(server?.city?.ifBlank { null } ?: server?.name ?: stringResource(R.string.choose_location), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Text(server?.let { countryName(it.countryCode, currentLocale()) } ?: stringResource(R.string.tap_see_servers), color = c.muted, fontSize = 13.sp)
             }
-            Text("Change", color = c.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            Text(stringResource(R.string.change), color = c.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.soft).padding(horizontal = 14.dp, vertical = 8.dp))
         }
         HorizontalDivider(color = c.line)
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
-            InfoCell("Protocol", protocol.displayName, Modifier.weight(1f).clickable(onClick = onProtocol))
-            InfoCell(if (state is VpnState.Connected) "VPN IP" else "Server IP",
+            InfoCell(stringResource(R.string.protocol), protocol.displayName, Modifier.weight(1f).clickable(onClick = onProtocol))
+            InfoCell(if (state is VpnState.Connected) stringResource(R.string.vpn_ip) else stringResource(R.string.server_ip),
                 if (state is VpnState.Connected) state.assignedIp.ifBlank { server?.publicIp ?: "—" } else server?.publicIp ?: "—", Modifier.weight(1f))
             Column(Modifier.weight(0.6f), horizontalAlignment = Alignment.End) {
-                Text("Ping", color = c.muted, fontSize = 12.sp)
+                Text(stringResource(R.string.ping), color = c.muted, fontSize = 12.sp)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SignalBars(latencyMs)

@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opsvpn.android.ui.theme.Ops
 import com.opsvpn.android.ui.theme.Plum
+import com.opsvpn.android.R
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun OpsCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -116,7 +118,7 @@ fun ScreenScaffold(title: String, onBack: (() -> Unit)?, content: @Composable Co
     Column(Modifier.fillMaxSize().background(c.canvas).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.ink) }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = c.ink) }
                 Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
             } else {
                 Text(title, style = MaterialTheme.typography.headlineSmall, color = c.ink, modifier = Modifier.padding(start = 12.dp))
@@ -167,5 +169,9 @@ fun SignalBars(latencyMs: Int?, modifier: Modifier = Modifier) {
     }
 }
 
-fun countryName(code: String): String =
-    runCatching { java.util.Locale("", code.uppercase()).getDisplayCountry(java.util.Locale.ENGLISH) }.getOrNull()?.takeIf { it.isNotBlank() } ?: code.uppercase()
+/** The app's current locale (follows the in-app language choice). */
+@Composable
+fun currentLocale(): java.util.Locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+
+fun countryName(code: String, locale: java.util.Locale = java.util.Locale.ENGLISH): String =
+    runCatching { java.util.Locale("", code.uppercase()).getDisplayCountry(locale) }.getOrNull()?.takeIf { it.isNotBlank() } ?: code.uppercase()

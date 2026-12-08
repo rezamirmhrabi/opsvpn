@@ -1,5 +1,7 @@
 package com.opsvpn.android.vpn.engine
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.content.Context
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
@@ -15,6 +17,7 @@ import kotlinx.coroutines.withContext
 import java.net.InetAddress
 
 class WireGuardEngine(context: Context) : VpnEngine {
+    private val appContext = context.applicationContext
     override val protocol = VpnProtocol.WIREGUARD
 
     private val backend = GoBackend(context.applicationContext)
@@ -82,7 +85,7 @@ class WireGuardEngine(context: Context) : VpnEngine {
                     assignedIp = cfg.assignedIp
                 )
             } catch (t: Throwable) {
-                _state.value = VpnState.Error(t.message ?: "WireGuard connection failed")
+                _state.value = VpnState.Error(t.message ?: appContext.tr(R.string.err_connect_failed, "WireGuard"))
                 throw t
             }
         }

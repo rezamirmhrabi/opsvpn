@@ -28,9 +28,13 @@ import androidx.compose.ui.unit.sp
 import com.opsvpn.android.core.network.ServerNode
 import com.opsvpn.android.ui.components.SignalBars
 import com.opsvpn.android.ui.components.countryName
+import com.opsvpn.android.ui.components.currentLocale
 import com.opsvpn.android.ui.theme.*
+import com.opsvpn.android.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 
-private enum class LocTab(val label: String) { ALL("All locations"), FAVORITES("Favorites") }
+private enum class LocTab(val label: Int) { ALL(R.string.all_locations), FAVORITES(R.string.favorites) }
 
 /** Server list used both as a bottom sheet (Change) and as the Locations tab. */
 @Composable
@@ -60,7 +64,7 @@ fun LocationsContent(
             Icon(Icons.Rounded.Search, null, tint = c.muted)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Search country or city", color = c.muted, fontSize = 15.sp)
+                if (query.isEmpty()) Text(stringResource(R.string.search_hint), color = c.muted, fontSize = 15.sp)
                 BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = c.ink, fontSize = 15.sp), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
             }
         }
@@ -70,7 +74,7 @@ fun LocationsContent(
             LocTab.entries.forEach { t ->
                 val active = t == tab
                 Text(
-                    t.label + if (t == LocTab.FAVORITES && favorites.isNotEmpty()) " (${favorites.size})" else "",
+                    stringResource(t.label) + if (t == LocTab.FAVORITES && favorites.isNotEmpty()) " (${favorites.size})" else "",
                     color = if (active) androidx.compose.ui.graphics.Color.White else c.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                     modifier = Modifier.clip(CircleShape).background(if (active) c.accent else c.card).clickable { tab = t }.padding(horizontal = 16.dp, vertical = 9.dp),
                 )
@@ -78,10 +82,10 @@ fun LocationsContent(
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${list.size} locations", color = c.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(if (byLatency) "Sort: Latency" else "Sort: Name", color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            Text(pluralStringResource(R.plurals.locations_count, list.size, list.size), color = c.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(if (byLatency) stringResource(R.string.sort_latency) else stringResource(R.string.sort_name), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { byLatency = !byLatency }.padding(6.dp))
-            IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) { Icon(Icons.Rounded.Refresh, "Refresh", tint = c.muted, modifier = Modifier.size(20.dp)) }
+            IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), tint = c.muted, modifier = Modifier.size(20.dp)) }
         }
         Spacer(Modifier.height(6.dp))
 
@@ -97,8 +101,8 @@ fun LocationsContent(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Optimal location", color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                            Text("${optimal.flagEmoji}  ${optimal.city.ifBlank { optimal.name }} · fastest for you", color = c.muted, fontSize = 13.sp)
+                            Text(stringResource(R.string.optimal_location), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(optimal.flagEmoji + "  " + stringResource(R.string.fastest_for_you, optimal.city.ifBlank { optimal.name }), color = c.muted, fontSize = 13.sp)
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -107,7 +111,7 @@ fun LocationsContent(
             if (list.isEmpty()) {
                 item {
                     Text(
-                        if (servers.isEmpty()) "Loading servers…" else if (tab == LocTab.FAVORITES) "Tap the star next to a location to add it here." else "No locations match “$query”.",
+                        if (servers.isEmpty()) stringResource(R.string.loading_servers) else if (tab == LocTab.FAVORITES) stringResource(R.string.favorites_empty) else stringResource(R.string.no_match, query),
                         color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 30.dp).fillMaxWidth(),
                     )
                 }
@@ -120,17 +124,17 @@ fun LocationsContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { onToggleFavorite(s.id) }, modifier = Modifier.size(36.dp)) {
-                        Icon(if (s.id in favorites) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite", tint = if (s.id in favorites) Amber else c.muted)
+                        Icon(if (s.id in favorites) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(R.string.favorite), tint = if (s.id in favorites) Amber else c.muted)
                     }
                     Spacer(Modifier.width(4.dp))
                     Box(Modifier.size(42.dp).clip(CircleShape).background(c.soft), contentAlignment = Alignment.Center) { Text(s.flagEmoji, fontSize = 24.sp) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(countryName(s.countryCode), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                        Text(countryName(s.countryCode, currentLocale()), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                         Text(listOf(s.city, s.name).filter { it.isNotBlank() }.distinct().first() + (if (ms != null && ms >= 0) " · $ms ms" else ""), color = c.muted, fontSize = 13.sp)
                     }
                     if (selected) {
-                        Icon(Icons.Rounded.CheckCircle, "Selected", tint = c.accent, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Rounded.CheckCircle, stringResource(R.string.selected), tint = c.accent, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                     }
                     SignalBars(ms)
@@ -152,7 +156,7 @@ fun LocationsSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() ->
         containerColor = c.canvas,
         dragHandle = { BottomSheetDefaults.DragHandle(color = c.line) },
     ) {
-        Text("Locations", style = MaterialTheme.typography.headlineSmall, color = c.ink, modifier = Modifier.padding(start = 20.dp, bottom = 14.dp))
+        Text(stringResource(R.string.locations), style = MaterialTheme.typography.headlineSmall, color = c.ink, modifier = Modifier.padding(start = 20.dp, bottom = 14.dp))
         Column(Modifier.fillMaxHeight(0.92f), content = content)
     }
 }

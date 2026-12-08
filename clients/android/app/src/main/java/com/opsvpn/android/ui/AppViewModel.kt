@@ -1,5 +1,8 @@
 package com.opsvpn.android.ui
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.core.i18n.AppLocale
+import com.opsvpn.android.R
 import android.app.Activity
 import android.app.Application
 import androidx.compose.runtime.getValue
@@ -57,6 +60,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var excludedApps by mutableStateOf(storage.excludedApps.joinToString(", ")); private set
     var favorites by mutableStateOf(storage.favoriteServers); private set
     var themeMode by mutableStateOf(storage.themeMode); private set
+    var languageTag by mutableStateOf(AppLocale.tag(application)); private set
 
     val username: String get() = storage.username ?: ""
     val provider: String get() = storage.authProvider ?: "password"
@@ -107,7 +111,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 block()
             } catch (_: SignInCancelled) {
             } catch (t: Throwable) {
-                authError = t.readableMessage()
+                authError = t.readableMessage(app)
             } finally {
                 busy = null
             }
@@ -125,14 +129,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun google(activity: Activity) = runAuth("google") {
         val clientId = config.google.serverClientId
             ?: runCatching { app.panel.config() }.getOrNull()?.also { config = it }?.google?.serverClientId
-            ?: error("Google sign-in is not available yet")
+            ?: error(app.tr(R.string.err_google_unavailable))
         val token = SocialSignIn.googleIdToken(activity, clientId)
         signInWith(app.panel.google(IdTokenRequest(token)), "google")
     }
 
     fun apple(activity: Activity) {
         if (!config.apple.enabled) {
-            authError = "Apple sign-in is not available yet"
+            authError = app.tr(R.string.err_apple_unavailable)
             return
         }
         busy = "apple"
@@ -145,7 +149,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         when {
             code != null -> runAuth("apple") { signInWith(app.panel.exchange(CodeRequest(code)), "apple") }
             error == "cancelled" -> Unit
-            error != null -> authError = if (error.length > 8 && error.contains(' ')) error else "Apple sign-in failed"
+            error != null -> authError = if (error.length > 8 && error.contains(' ')) error else app.tr(R.string.err_apple_failed)
         }
     }
 
@@ -168,7 +172,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val user = storage.username
             val pass = storage.vpnPassword
             val result = runCatching {
-                if (user == null || pass == null) error("Not signed in")
+                if (user == null || pass == null) error(app.tr(R.string.err_not_signed_in))
                 app.panel.deleteAccount(DeleteAccountRequest(user, pass))
             }
             if (result.isSuccess) {
@@ -178,7 +182,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 phase = Phase.AUTH
                 onDone(null)
             } else {
-                onDone(result.exceptionOrNull()?.readableMessage())
+                onDone(result.exceptionOrNull()?.readableMessage(app))
             }
         }
     }
@@ -249,8 +253,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------- settings
     fun updateProtocol(p: VpnProtocol) {
+        val changed = p != protocol
         protocol = p
         storage.selectedProtocol = p.id
+        // Switching protocol while connected/connecting reconnects with the new one.
+        val st = vpn.state.value
+        val srv = selectedServer
+        if (changed && srv != null && (st is VpnState.Connected || st is VpnState.Connecting)) {
+            viewModelScope.launch { vpn.connect(srv, p) }
+        }
     }
 
     fun updateKillSwitch(v: Boolean) {
@@ -271,6 +282,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateExcludedApps(raw: String) {
         excludedApps = raw
         storage.excludedApps = raw.split(",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun updateLanguage(tag: String) {
+        languageTag = tag
+        AppLocale.setTag(app, tag)
     }
 
     fun updateTheme(mode: String) {
