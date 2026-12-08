@@ -140,7 +140,10 @@ if (IS_FIREFOX) {
       return { type: 'direct' };
     }
     // No fallback to direct: if the proxy is down, traffic stops instead of leaking.
-    return { type: 'https', host: s.current.domain, port: proxyPort(s.current), proxyDNS: true };
+    // Note: no proxyDNS here. Firefox only accepts it for SOCKS and otherwise
+    // rejects the whole answer and sends the request DIRECT (a silent leak).
+    // With an HTTP(S) proxy the hostname is resolved by the proxy anyway.
+    return { type: 'https', host: s.current.domain, port: proxyPort(s.current) };
   }, { urls: ['<all_urls>'] });
 }
 
