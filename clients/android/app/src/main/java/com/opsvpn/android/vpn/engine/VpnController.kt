@@ -64,6 +64,7 @@ class VpnController(
         }
 
         try {
+            if (!protocol.isAvailable) error("${protocol.displayName}: ${protocol.unavailableReason}. Please use WireGuard.")
             val excludedApps = storage.excludedApps
             val username = storage.username ?: error("Not logged in")
             val vpnPass = storage.vpnPassword ?: error("Missing VPN password")
@@ -133,8 +134,11 @@ class VpnController(
                 }
             }
 
-            OpsVpnForegroundService.start(context, server.name, protocol.displayName)
             engine.connect(config)
+            // Start the status notification only once the tunnel is up. Starting a
+            // foreground service and stopping it again before it reaches
+            // startForeground() (a fast failure) makes Android kill the app.
+            OpsVpnForegroundService.start(context, server.name, protocol.displayName)
 
             monitorJob?.cancel()
             monitorJob = scope.launch {
@@ -148,6 +152,8 @@ class VpnController(
         } catch (t: Throwable) {
             stateCollectJob.cancel()
             statsCollectJob.cancel()
+            runCatching { engine.disconnect() }
+            activeEngine = null
             OpsVpnForegroundService.stop(context)
             _state.value = VpnState.Error(t.message ?: "Connection error")
         }

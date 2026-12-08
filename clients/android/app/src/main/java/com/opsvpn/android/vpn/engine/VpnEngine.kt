@@ -1,5 +1,6 @@
 package com.opsvpn.android.vpn.engine
 
+import android.os.Build
 import kotlinx.coroutines.flow.StateFlow
 
 enum class VpnProtocol(val id: String, val displayName: String, val subtitle: String) {
@@ -9,6 +10,19 @@ enum class VpnProtocol(val id: String, val displayName: String, val subtitle: St
     OPENVPN_TCP("openvpn_tcp", "OpenVPN (TCP)", "Firewall bypass • TCP 8443"),
     OPENCONNECT("openconnect", "Cisco AnyConnect", "ocserv compatible • TCP/UDP 443")
 }
+
+/** Whether this build/device can actually run the protocol. */
+val VpnProtocol.isAvailable: Boolean
+    get() = when (this) {
+        VpnProtocol.WIREGUARD -> true
+        VpnProtocol.IKEV2 -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        VpnProtocol.OPENVPN_UDP, VpnProtocol.OPENVPN_TCP -> DefaultOpenVpnBridge.isNativeLibraryLoaded()
+        VpnProtocol.OPENCONNECT -> DefaultOpenConnectBridge.isNativeLibraryLoaded()
+    }
+
+/** Why [isAvailable] is false, for the UI. */
+val VpnProtocol.unavailableReason: String
+    get() = if (this == VpnProtocol.IKEV2) "Needs Android 11+" else "Coming soon on Android"
 
 sealed class VpnState {
     data object Disconnected : VpnState()

@@ -22,6 +22,7 @@ import com.opsvpn.android.core.network.ServerNode
 import com.opsvpn.android.core.network.SignupRequest
 import com.opsvpn.android.core.network.readableMessage
 import com.opsvpn.android.vpn.engine.VpnProtocol
+import com.opsvpn.android.vpn.engine.isAvailable
 import com.opsvpn.android.vpn.engine.VpnState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -49,7 +50,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val latency = mutableStateMapOf<String, Int>() // serverId -> ms, -1 = unreachable
     var me by mutableStateOf<MeResponse?>(null); private set
 
-    var protocol by mutableStateOf(VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol } ?: VpnProtocol.WIREGUARD); private set
+    var protocol by mutableStateOf(VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol && it.isAvailable } ?: VpnProtocol.WIREGUARD); private set
     var killSwitch by mutableStateOf(storage.killSwitchEnabled); private set
     var autoConnect by mutableStateOf(storage.autoConnect); private set
     var connectionAlert by mutableStateOf(storage.connectionAlert); private set
@@ -279,7 +280,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetVpnSettings() {
         storage.resetVpnSettings()
-        protocol = VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol } ?: VpnProtocol.WIREGUARD
+        protocol = VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol && it.isAvailable } ?: VpnProtocol.WIREGUARD
         killSwitch = storage.killSwitchEnabled
         autoConnect = storage.autoConnect
         connectionAlert = storage.connectionAlert

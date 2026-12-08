@@ -13,14 +13,26 @@ android {
         applicationId = "com.opsvpn.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
 
         // VPN node API (login, servers, WireGuard, profiles)
         buildConfigField("String", "API_BASE_URL", "\"https://opsvpn.tech:9444/api/v1/\"")
         // Panel app API (sign-up, Google / Apple sign-in, delete account)
         buildConfigField("String", "PANEL_API_URL", "\"https://opsvpn.live/api/app/v1/\"")
         buildConfigField("String", "WEBSITE_URL", "\"https://opsvpn.live\"")
+    }
+
+    // A fixed signing key, so the SHA-1 registered for Google sign-in (Android
+    // OAuth client) stays the same across machines and builds. Not a secret
+    // store: use your own release key / Play App Signing for store builds.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/opsvpn-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

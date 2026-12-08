@@ -48,8 +48,10 @@ class WireGuardEngine(context: Context) : VpnEngine {
                 val ifaceBuilder = Interface.Builder()
                     .parsePrivateKey(cfg.privateKeyBase64)
                     .addAddress(InetNetwork.parse(cfg.assignedIp))
-                    .addDnsServer(InetAddress.getByName(cfg.dns))
-                    .setMtu(cfg.mtu)
+                    .setMtu(if (cfg.mtu > 0) cfg.mtu else 1280)
+
+                cfg.dns.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                    .forEach { ifaceBuilder.addDnsServer(InetAddress.getByName(it)) }
 
                 if (cfg.excludedApps.isNotEmpty()) {
                     ifaceBuilder.excludeApplications(cfg.excludedApps)
@@ -57,9 +59,9 @@ class WireGuardEngine(context: Context) : VpnEngine {
 
                 val peerBuilder = Peer.Builder()
                     .parsePublicKey(cfg.serverPublicKey)
-                    .parsePreSharedKey(cfg.presharedKey)
                     .setEndpoint(InetEndpoint.parse(cfg.endpoint))
-                    .setPersistentKeepalive(cfg.persistentKeepalive)
+                if (cfg.presharedKey.isNotBlank()) peerBuilder.parsePreSharedKey(cfg.presharedKey)
+                if (cfg.persistentKeepalive > 0) peerBuilder.setPersistentKeepalive(cfg.persistentKeepalive)
 
                 cfg.allowedIps.forEach { cidr ->
                     peerBuilder.addAllowedIp(InetNetwork.parse(cidr))

@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,8 @@ import com.opsvpn.android.core.network.MeResponse
 import com.opsvpn.android.ui.components.*
 import com.opsvpn.android.ui.theme.*
 import com.opsvpn.android.vpn.engine.VpnProtocol
+import com.opsvpn.android.vpn.engine.isAvailable
+import com.opsvpn.android.vpn.engine.unavailableReason
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -189,12 +192,17 @@ fun ProtocolScreen(selected: VpnProtocol, onSelect: (VpnProtocol) -> Unit, onBac
             Text("Changes apply the next time you connect.", color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
             VpnProtocol.entries.forEach { p ->
                 val active = p == selected
-                OpsCard(Modifier.padding(bottom = 10.dp), onClick = { onSelect(p) }) {
+                val ok = p.isAvailable
+                OpsCard(Modifier.padding(bottom = 10.dp).alpha(if (ok) 1f else 0.5f), onClick = { if (ok) onSelect(p) }) {
                     Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(p.displayName, color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                                if (p == VpnProtocol.WIREGUARD) {
+                                if (!ok) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(p.unavailableReason, color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clip(CircleShape).background(c.line.copy(alpha = 0.5f)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                } else if (p == VpnProtocol.WIREGUARD) {
                                     Spacer(Modifier.width(8.dp))
                                     Text("Recommended", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                         modifier = Modifier.clip(CircleShape).background(Green.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp))
@@ -204,7 +212,7 @@ fun ProtocolScreen(selected: VpnProtocol, onSelect: (VpnProtocol) -> Unit, onBac
                             Text(protocolInfo[p] ?: p.subtitle, color = c.muted, fontSize = 13.sp, lineHeight = 18.sp)
                             Text(p.subtitle, color = c.muted.copy(alpha = 0.75f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                         }
-                        RadioButton(active, { onSelect(p) }, colors = RadioButtonDefaults.colors(selectedColor = c.accent, unselectedColor = c.line))
+                        RadioButton(active, { if (ok) onSelect(p) }, enabled = ok, colors = RadioButtonDefaults.colors(selectedColor = c.accent, unselectedColor = c.line))
                     }
                 }
             }
