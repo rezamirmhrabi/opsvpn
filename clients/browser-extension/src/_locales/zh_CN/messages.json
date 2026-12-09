@@ -1,0 +1,8 @@
+{
+ "appName": {
+  "message": "OpsVPN"
+ },
+ "appDesc": {
+  "message": "使用 OpsVPN 加密浏览：一键连接，全球服务器，WebRTC 与 DNS 泄漏防护。"
+ }
+}

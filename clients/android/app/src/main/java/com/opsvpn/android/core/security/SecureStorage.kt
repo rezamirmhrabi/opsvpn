@@ -90,6 +90,14 @@ class SecureStorage(context: Context) {
             .apply()
     }
 
+    /** Set when the server reported that this device was removed from the account. */
+    @Volatile var deviceRemoved = false
+
+    /** A removed device id stays blocked on the server, so the next sign-in uses a new one. */
+    fun resetDeviceId() {
+        prefs.edit().remove(KEY_DEVICE_ID).apply()
+    }
+
     fun getOrCreateDeviceId(): String {
         val existing = prefs.getString(KEY_DEVICE_ID, null)
         if (!existing.isNullOrBlank()) return existing

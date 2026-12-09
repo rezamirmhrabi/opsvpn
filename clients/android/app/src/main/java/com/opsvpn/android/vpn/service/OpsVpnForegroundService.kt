@@ -1,5 +1,7 @@
 package com.opsvpn.android.vpn.service
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -60,11 +62,11 @@ class OpsVpnForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("OpsVPN • $server")
-            .setContentText("Protected via $protocol • DNS 10.99.0.1")
+            .setContentText(tr(R.string.notif_text, protocol))
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setOngoing(true)
             .setContentIntent(openIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect", disconnectIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, tr(R.string.disconnect), disconnectIntent)
             .build()
     }
 
@@ -73,7 +75,7 @@ class OpsVpnForegroundService : Service() {
             val nm = getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "OpsVPN Connection Status",
+                tr(R.string.notif_channel),
                 NotificationManager.IMPORTANCE_LOW
             )
             nm.createNotificationChannel(channel)

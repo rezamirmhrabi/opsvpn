@@ -36,3 +36,4 @@ clients/windows/.vs/
 
 # Firefox extension packages (build with web-ext / zip)
 clients/browser-extension/dist/
+!clients/android/keystore/opsvpn-debug.keystore

@@ -61,7 +61,7 @@ dns_restore() {
 # ------------------------------------------------------------ WireGuard
 wg_up() {
   need wg-quick; need wg; need wireguard-go; need bash
-  local conf="$RUN/opsvpn.conf" line key
+  local conf="$RUN/opsvpn.conf" line key value re
   : > "$conf"
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%$'\r'}"
@@ -69,10 +69,17 @@ wg_up() {
       ""|"[Interface]"|"[Peer]") ;;
       *)
         key="$(echo "${line%%=*}" | tr -d ' \t')"
+        value="$(printf '%s' "${line#*=}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
         case "$key" in
-          PrivateKey|Address|DNS|MTU|PublicKey|PresharedKey|Endpoint|AllowedIPs|PersistentKeepalive) ;;
+          PrivateKey|PublicKey|PresharedKey) re='^[A-Za-z0-9+/]{43}=$' ;;
+          Address|AllowedIPs) re='^[0-9A-Fa-f:./]+(, *[0-9A-Fa-f:./]+)*$' ;;
+          DNS) re='^[0-9A-Fa-f:.]+(, *[0-9A-Fa-f:.]+)*$' ;;
+          MTU|PersistentKeepalive) re='^[0-9]{1,4}$' ;;
+          Endpoint) re='^[A-Za-z0-9.-]{1,253}:[0-9]{1,5}$' ;;
           *) rm -f "$conf"; die "Refused WireGuard option: $key" ;;
         esac
+        printf '%s' "$value" | grep -Eq "$re" || { rm -f "$conf"; die "Refused WireGuard value for $key"; }
+        line="$key = $value"
         ;;
     esac
     printf '%s\n' "$line" >> "$conf"
@@ -87,25 +94,63 @@ wg_down() {
 }
 
 # -------------------------------------------------------------- OpenVPN
+# The profile comes from the network and openvpn runs as root, so only an
+# ALLOW-LIST of client directives passes (a deny-list misses things like
+# "providers"/"engine", which load libraries, or "http-proxy <file>", which reads
+# files). Inline blocks: certificates and keys only. Anything odd fails closed.
+OVPN_ALLOWED=" client dev dev-type proto remote resolv-retry nobind persist-key persist-tun remote-cert-tls \
+verify-x509-name auth cipher data-ciphers data-ciphers-fallback ncp-ciphers tls-client tls-version-min tls-cipher \
+tls-ciphersuites key-direction verb mute auth-nocache auth-retry reneg-sec connect-retry connect-retry-max \
+connect-timeout server-poll-timeout hand-window explicit-exit-notify sndbuf rcvbuf fast-io mssfix tun-mtu fragment \
+keepalive ping ping-restart float allow-compression remote-random redirect-gateway "
+OVPN_BLOCKS=" ca cert key tls-auth tls-crypt tls-crypt-v2 extra-certs "
+
+# stdin: profile -> stdout: filtered profile (fails on anything unexpected)
+ovpn_filter() {
+  local line block="" name directive rest remotes=0 host port
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    line="$(printf '%s' "$line" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    if [ -n "$block" ]; then
+      if [ "$line" = "</$block>" ]; then printf '%s\n' "$line"; block=""; continue; fi
+      printf '%s' "$line" | grep -Eq '^[A-Za-z0-9+/= :._-]*$' || die "Refused OpenVPN profile: bad <$block> data"
+      [ -n "$line" ] && printf '%s\n' "$line"
+      continue
+    fi
+    case "$line" in ""|"#"*|";"*) continue ;; esac
+    if printf '%s' "$line" | grep -Eq '^<[A-Za-z0-9-]+>$'; then
+      name="$(printf '%s' "$line" | tr -d '<>' | tr 'A-Z' 'a-z')"
+      case "$OVPN_BLOCKS" in *" $name "*) block="$name"; printf '<%s>\n' "$name"; continue ;; esac
+      die "Refused OpenVPN profile: inline <$name>"
+    fi
+    printf '%s' "$line" | grep -Eq '^[A-Za-z0-9 .:_+/=,@-]+$' || continue
+    directive="$(printf '%s' "${line%% *}" | tr 'A-Z' 'a-z')"
+    case "$OVPN_ALLOWED" in *" $directive "*) ;; *) continue ;; esac
+    rest=""; [ "$line" != "${line%% *}" ] && rest="${line#* }"
+    case "$directive" in
+      dev) printf '%s' "$rest" | grep -Eq '^(u?tun[0-9]*|tap)$' || continue ;;
+      remote)
+        host="${rest%% *}"; port=""; [ "$rest" != "$host" ] && port="${rest#* }"; port="${port%% *}"
+        printf '%s' "$host" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$' || continue
+        [ -z "$port" ] || printf '%s' "$port" | grep -Eq '^[0-9]{1,5}$' || continue
+        remotes=$((remotes + 1)) ;;
+    esac
+    printf '%s\n' "$line"
+  done
+  [ -z "$block" ] || die "Refused OpenVPN profile: unterminated <$block>"
+  [ "$remotes" -gt 0 ] || die "Refused OpenVPN profile: no server"
+  printf 'script-security 1\nauth-nocache\n'
+}
+
 ovpn_up() {
   need openvpn
-  local dns="${1:-}" user pass line directive
+  local dns="${1:-}" user pass
   IFS= read -r user || die "missing username"
   IFS= read -r pass || die "missing password"
   [ -n "$user" ] && [ -n "$pass" ] || die "missing credentials"
+  printf '%s' "$user" | grep -Eq '^[A-Za-z0-9._-]{1,64}$' || die "Invalid username"
+  ovpn_filter > "$RUN/client.ovpn" || { rm -f "$RUN/client.ovpn"; exit 1; }
   printf '%s\n%s\n' "$user" "$pass" > "$RUN/ovpn-auth"
-  : > "$RUN/client.ovpn"
-  while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%$'\r'}"
-    directive="$(echo "$line" | sed -E 's/^[[:space:]]*-{0,2}([A-Za-z0-9_-]+).*/\1/' | tr 'A-Z' 'a-z')"
-    case "$directive" in
-      up|down|route-up|route-pre-down|ipchange|tls-verify|client-connect|client-disconnect|learn-address|\
-      auth-user-pass-verify|plugin|script-security|iproute|config|cd|chroot|log|log-append|writepid|status|\
-      management|daemon|askpass|auth-user-pass|setenv|setenv-safe|up-delay|tmp-dir|echo)
-        continue ;;
-    esac
-    printf '%s\n' "$line" >> "$RUN/client.ovpn"
-  done
   ovpn_stop
   : > "$RUN/openvpn.log"
   # --script-security 1 after --config: the profile can never run scripts as root.
@@ -191,6 +236,7 @@ case "$cmd" in
   status) echo "ok" ;;
   wg-up) wg_up ;;
   ovpn-up) ovpn_up "${1:-}" ;;
+  ovpn-check) ovpn_filter ;;   # dry run of the profile filter (no privileged action)
   oc-up) oc_up "${1:-}" "${2:-}" ;;
   down) wg_down; ovpn_stop; oc_stop; dns_restore; ks_off ;;
   ks-on) ks_on "${1:-}" ;;

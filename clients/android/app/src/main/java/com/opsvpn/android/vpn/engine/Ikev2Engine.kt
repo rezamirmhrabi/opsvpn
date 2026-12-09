@@ -1,5 +1,7 @@
 package com.opsvpn.android.vpn.engine
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.content.Context
 import android.content.Intent
 import android.net.Ikev2VpnProfile
@@ -36,7 +38,7 @@ class Ikev2Engine(private val context: Context) : VpnEngine {
             ?: error("Ikev2Engine requires EngineConfig.Ikev2")
 
         if (!supported) {
-            val msg = "IKEv2 needs Android 11 or newer. Please use WireGuard."
+            val msg = context.tr(R.string.err_ikev2_old_android)
             _state.value = VpnState.Error(msg)
             error(msg)
         }
@@ -50,7 +52,7 @@ class Ikev2Engine(private val context: Context) : VpnEngine {
                 assignedIp = "10.10.x.x (IKEv2)"
             )
         } catch (t: Throwable) {
-            _state.value = VpnState.Error(t.message ?: "IKEv2 connection failed")
+            _state.value = VpnState.Error(t.message ?: context.tr(R.string.err_connect_failed, "IKEv2"))
             throw t
         }
     }

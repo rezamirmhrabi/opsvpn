@@ -43,6 +43,9 @@ import com.opsvpn.android.core.network.AppConfig
 import com.opsvpn.android.ui.components.OpsLockLogo
 import com.opsvpn.android.ui.components.PrimaryButton
 import com.opsvpn.android.ui.theme.*
+import com.opsvpn.android.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 
 private enum class AuthMode { WELCOME, SIGN_UP, SIGN_IN }
 
@@ -96,29 +99,29 @@ private fun Welcome(
         Spacer(Modifier.height(72.dp))
         OpsLockLogo(size = 104.dp, ringColor = c.canvas, shackleColor = if (c.isDark) Cream else Charcoal)
         Spacer(Modifier.height(28.dp))
-        Text("Private internet,\none tap away", style = MaterialTheme.typography.headlineLarge, color = c.ink, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.auth_headline), style = MaterialTheme.typography.headlineLarge, color = c.ink, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
         Text(
-            if (config.trialDays > 0 && config.signupEnabled) "Create a free account in seconds and get ${config.trialDays} days of OpsVPN on us."
-            else "WireGuard, IKEv2 and OpenVPN on fast servers. No logs, no tracking.",
+            if (config.trialDays > 0 && config.signupEnabled) pluralStringResource(R.plurals.trial_offer, config.trialDays, config.trialDays)
+            else stringResource(R.string.auth_tagline),
             color = c.muted, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(40.dp))
 
-        SocialButton("Continue with Google", GoogleMark, busy == "google", busy == null, onGoogle, dark = false)
+        SocialButton(stringResource(R.string.continue_google), GoogleMark, busy == "google", busy == null, onGoogle, dark = false)
         Spacer(Modifier.height(12.dp))
-        SocialButton("Continue with Apple", AppleMark, busy == "apple", busy == null, onApple, dark = true)
+        SocialButton(stringResource(R.string.continue_apple), AppleMark, busy == "apple", busy == null, onApple, dark = true)
         Spacer(Modifier.height(12.dp))
-        SocialButton("Sign up with username", Icons.Rounded.Person, false, busy == null, onSignUp, dark = false, tint = Plum)
+        SocialButton(stringResource(R.string.signup_username), Icons.Rounded.Person, false, busy == null, onSignUp, dark = false, tint = Plum)
 
         ErrorText(error)
         Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Already have an account? ", color = c.muted, fontSize = 15.sp)
-            Text("Sign in", color = c.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSignIn).padding(4.dp))
+            Text(stringResource(R.string.have_account) + " ", color = c.muted, fontSize = 15.sp)
+            Text(stringResource(R.string.sign_in), color = c.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSignIn).padding(4.dp))
         }
         Spacer(Modifier.height(24.dp))
-        Text("By continuing you agree to the Terms of Service and Privacy Policy.", color = c.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.terms_notice), color = c.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -145,44 +148,44 @@ private fun CredentialsForm(
 
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(8.dp))
-        IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.ink) }
+        IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = c.ink) }
         Spacer(Modifier.height(16.dp))
-        Text(if (signUp) "Create your account" else "Welcome back", style = MaterialTheme.typography.headlineLarge, color = c.ink)
+        Text(if (signUp) stringResource(R.string.create_account_title) else stringResource(R.string.welcome_back), style = MaterialTheme.typography.headlineLarge, color = c.ink)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (signUp) "Pick a username and password. Your account works on every OpsVPN server."
-            else "Sign in with your OpsVPN username and password.",
+            if (signUp) stringResource(R.string.signup_desc)
+            else stringResource(R.string.signin_desc),
             color = c.muted, fontSize = 15.sp, lineHeight = 22.sp,
         )
         if (signUp && !config.signupEnabled) {
             Spacer(Modifier.height(12.dp))
-            Text("Sign-up may be closed right now. You can still sign in with an existing account.", color = Amber, fontSize = 13.sp)
+            Text(stringResource(R.string.signup_closed), color = Amber, fontSize = 13.sp)
         }
         Spacer(Modifier.height(28.dp))
-        OpsField(user, { user = it.trim() }, "Username", Icons.Rounded.Person, KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
-            hint = if (signUp && user.isNotEmpty() && !userOk) "3–32 characters: letters, digits, . _ -" else null)
+        OpsField(user, { user = it.trim() }, stringResource(R.string.username), Icons.Rounded.Person, KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+            hint = if (signUp && user.isNotEmpty() && !userOk) stringResource(R.string.username_hint) else null)
         Spacer(Modifier.height(14.dp))
-        OpsField(pass, { pass = it }, "Password", Icons.Rounded.Lock,
+        OpsField(pass, { pass = it }, stringResource(R.string.password), Icons.Rounded.Lock,
             KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (signUp) ImeAction.Next else ImeAction.Done),
             visual = if (show) VisualTransformation.None else PasswordVisualTransformation(),
             trailing = { IconButton(onClick = { show = !show }) { Icon(if (show) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, null, tint = c.muted) } },
             onDone = submit,
-            hint = if (signUp && pass.isNotEmpty() && pass.length < 8) "At least 8 characters" else null)
+            hint = if (signUp && pass.isNotEmpty() && pass.length < 8) stringResource(R.string.password_min) else null)
         if (signUp) {
             Spacer(Modifier.height(14.dp))
-            OpsField(repeat, { repeat = it }, "Repeat password", Icons.Rounded.Lock,
+            OpsField(repeat, { repeat = it }, stringResource(R.string.repeat_password), Icons.Rounded.Lock,
                 KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 visual = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                 onDone = submit,
-                hint = if (repeat.isNotEmpty() && repeat != pass) "Passwords do not match" else null)
+                hint = if (repeat.isNotEmpty() && repeat != pass) stringResource(R.string.passwords_mismatch) else null)
         }
         ErrorText(error)
         Spacer(Modifier.height(24.dp))
-        PrimaryButton(if (signUp) "Create account" else "Sign in", submit, loading = loading, enabled = userOk && passOk && busy == null)
+        PrimaryButton(if (signUp) stringResource(R.string.create_account) else stringResource(R.string.sign_in), submit, loading = loading, enabled = userOk && passOk && busy == null)
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(if (signUp) "Already have an account? " else "New to OpsVPN? ", color = c.muted, fontSize = 15.sp)
-            Text(if (signUp) "Sign in" else "Create account", color = c.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            Text((if (signUp) stringResource(R.string.have_account) else stringResource(R.string.new_to_opsvpn)) + " ", color = c.muted, fontSize = 15.sp)
+            Text(if (signUp) stringResource(R.string.sign_in) else stringResource(R.string.create_account), color = c.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp,
                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSwitch).padding(4.dp))
         }
         Spacer(Modifier.height(24.dp))

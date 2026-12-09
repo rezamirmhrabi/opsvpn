@@ -1,4 +1,4 @@
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.10.35013.160
 MinimumVisualStudioVersion = 10.0.40219.1
@@ -7,6 +7,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpsVPN.Service", "src\OpsVPN.Service\OpsVPN.Service.csproj", "{B49F2D4A-4C7A-4D53-9B3C-6E2D1A100002}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpsVPN.App", "src\OpsVPN.App\OpsVPN.App.csproj", "{B49F2D4A-4C7A-4D53-9B3C-6E2D1A100003}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{DB5A4CE6-185C-4C16-BF73-B194A98E0A59}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpsVPN.Tests", "tests\OpsVPN.Tests\OpsVPN.Tests.csproj", "{5964CB0D-9BB5-49D9-89D9-EFA528621F58}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -26,5 +30,12 @@ Global
 		{B49F2D4A-4C7A-4D53-9B3C-6E2D1A100003}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B49F2D4A-4C7A-4D53-9B3C-6E2D1A100003}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B49F2D4A-4C7A-4D53-9B3C-6E2D1A100003}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5964CB0D-9BB5-49D9-89D9-EFA528621F58}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5964CB0D-9BB5-49D9-89D9-EFA528621F58}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5964CB0D-9BB5-49D9-89D9-EFA528621F58}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5964CB0D-9BB5-49D9-89D9-EFA528621F58}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{5964CB0D-9BB5-49D9-89D9-EFA528621F58} = {DB5A4CE6-185C-4C16-BF73-B194A98E0A59}
 	EndGlobalSection
 EndGlobal

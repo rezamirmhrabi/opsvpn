@@ -1,5 +1,7 @@
 package com.opsvpn.android.vpn.service
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.opsvpn.android.OpsVpnApplication
@@ -29,11 +31,11 @@ class OpsVpnTileService : TileService() {
                     }
                     is VpnState.Connecting -> {
                         tile.state = Tile.STATE_UNAVAILABLE
-                        tile.subtitle = "Connecting..."
+                        tile.subtitle = tr(R.string.tile_connecting)
                     }
                     else -> {
                         tile.state = Tile.STATE_INACTIVE
-                        tile.subtitle = "Disconnected"
+                        tile.subtitle = tr(R.string.tile_disconnected)
                     }
                 }
                 tile.updateTile()

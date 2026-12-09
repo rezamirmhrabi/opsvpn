@@ -35,14 +35,16 @@ import com.opsvpn.android.ui.components.ScreenScaffold
 import com.opsvpn.android.ui.screens.*
 import com.opsvpn.android.ui.theme.Ops
 import com.opsvpn.android.vpn.engine.VpnState
+import com.opsvpn.android.R
+import androidx.compose.ui.res.stringResource
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    VPN("VPN", Icons.Rounded.Shield),
-    LOCATIONS("Locations", Icons.Rounded.Public),
-    SETTINGS("Settings", Icons.Rounded.Settings),
+private enum class Tab(val label: Int, val icon: ImageVector) {
+    VPN(R.string.tab_vpn, Icons.Rounded.Shield),
+    LOCATIONS(R.string.locations, Icons.Rounded.Public),
+    SETTINGS(R.string.settings, Icons.Rounded.Settings),
 }
 
-private enum class Sub { ACCOUNT, VPN_SETTINGS, PROTOCOL, APP_SETTINGS }
+private enum class Sub { ACCOUNT, DEVICES, VPN_SETTINGS, PROTOCOL, APP_SETTINGS, LANGUAGE }
 
 @Composable
 fun OpsApp(vm: AppViewModel) {
@@ -107,7 +109,8 @@ private fun MainShell(vm: AppViewModel) {
             (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { if (targetState.first != null && initialState.first == null) it / 6 else -it / 6 }) togetherWith fadeOut(tween(180))
         }, label = "nav") { (s, t) ->
             when (s) {
-                Sub.ACCOUNT -> AccountScreen(vm.username, vm.provider, vm.me, onBack = { stack.removeLastOrNull() }, onLogout = { stack.clear(); vm.logout() }, onDelete = { done -> vm.deleteAccount(done) })
+                Sub.ACCOUNT -> AccountScreen(vm.username, vm.provider, vm.me, onBack = { stack.removeLastOrNull() }, onDevices = { stack.add(Sub.DEVICES) }, onLogout = { stack.clear(); vm.logout() }, onDelete = { done -> vm.deleteAccount(done) })
+                Sub.DEVICES -> DevicesScreen(vm.devices, vm.devicesError, vm.me?.maxDevices, onLoad = vm::loadDevices, onRemove = vm::removeDevice, onBack = { stack.removeLastOrNull() })
                 Sub.VPN_SETTINGS -> VpnSettingsScreen(
                     vm.protocol, vm.killSwitch, vm.autoConnect, vm.connectionAlert, vm.excludedApps,
                     onBack = { stack.removeLastOrNull() }, onProtocol = { stack.add(Sub.PROTOCOL) },
@@ -115,7 +118,14 @@ private fun MainShell(vm: AppViewModel) {
                     onConnectionAlert = vm::updateConnectionAlert, onExcludedApps = vm::updateExcludedApps, onReset = vm::resetVpnSettings,
                 )
                 Sub.PROTOCOL -> ProtocolScreen(vm.protocol, onSelect = { vm.updateProtocol(it); stack.removeLastOrNull() }, onBack = { stack.removeLastOrNull() })
-                Sub.APP_SETTINGS -> AppSettingsScreen(vm.themeMode, vm::updateTheme, onBack = { stack.removeLastOrNull() })
+                Sub.APP_SETTINGS -> AppSettingsScreen(vm.themeMode, vm.languageTag, vm::updateTheme, onLanguage = { stack.add(Sub.LANGUAGE) }, onBack = { stack.removeLastOrNull() })
+                Sub.LANGUAGE -> LanguageScreen(vm.languageTag, onSelect = { tag ->
+                    if (tag != vm.languageTag) {
+                        vm.updateLanguage(tag)
+                        // Recreate so every screen (and RTL layout) picks up the new language.
+                        activity.recreate()
+                    } else stack.removeLastOrNull()
+                }, onBack = { stack.removeLastOrNull() })
                 null -> when (t) {
                     Tab.VPN -> HomeScreen(
                         state = state, stats = stats, server = vm.selectedServer, protocol = vm.protocol,
@@ -123,7 +133,7 @@ private fun MainShell(vm: AppViewModel) {
                         killSwitch = vm.killSwitch, onKillSwitch = vm::updateKillSwitch,
                         onToggle = toggle, onChangeLocation = { sheet = true }, onProtocol = { stack.add(Sub.PROTOCOL) },
                     )
-                    Tab.LOCATIONS -> ScreenScaffold("Locations", onBack = null) {
+                    Tab.LOCATIONS -> ScreenScaffold(stringResource(R.string.locations), onBack = null) {
                         LocationsContent(
                             vm.servers, vm.selectedServer?.id, vm.favorites, vm.latency, vm.optimalServer,
                             onSelect = { vm.selectServer(it); tab = Tab.VPN }, onToggleFavorite = vm::toggleFavorite, onRefresh = vm::refreshServers,
@@ -168,10 +178,10 @@ private fun FloatingNav(current: Tab, onSelect: (Tab) -> Unit) {
                     .padding(horizontal = if (active) 18.dp else 16.dp, vertical = 12.dp).animateContentSize(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(t.icon, t.label, tint = if (active) Color.White else c.muted, modifier = Modifier.size(22.dp))
+                Icon(t.icon, stringResource(t.label), tint = if (active) Color.White else c.muted, modifier = Modifier.size(22.dp))
                 if (active) {
                     Spacer(Modifier.width(8.dp))
-                    Text(t.label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(stringResource(t.label), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
         }

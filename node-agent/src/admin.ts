@@ -113,6 +113,18 @@ export function createAdmin(deps: AdminDeps) {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+      CREATE TABLE IF NOT EXISTS opsvpn_devices (
+        username   TEXT NOT NULL,
+        device_id  TEXT NOT NULL,
+        name       TEXT NOT NULL DEFAULT '',
+        platform   TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_seen  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (username, device_id)
+      );
+      -- A removed device keeps a row with revoked = true, so the same app install cannot
+      -- quietly sign itself back in with a saved password; it must pick a new device id.
+      ALTER TABLE opsvpn_devices ADD COLUMN IF NOT EXISTS revoked BOOLEAN NOT NULL DEFAULT false;
       CREATE TABLE IF NOT EXISTS opsvpn_traffic (
         day      DATE NOT NULL,
         username TEXT NOT NULL,
@@ -831,6 +843,7 @@ export function createAdmin(deps: AdminDeps) {
     await pool.query(`DELETE FROM radcheck WHERE username = $1`, [username]);
     await pool.query(`DELETE FROM radreply WHERE username = $1`, [username]);
     await pool.query(`DELETE FROM opsvpn_user_meta WHERE username = $1`, [username]);
+    await pool.query(`DELETE FROM opsvpn_devices WHERE username = $1`, [username]);
     const removedPeers = await removeUserPeers(username);
     await kickRadiusSessions(username);
     return { deleted: true, username, removedWireGuardPeers: removedPeers };

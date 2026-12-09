@@ -1,12 +1,31 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework>net8.0-windows10.0.17763.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>OpsVPN</AssemblyName>
+    <RootNamespace>OpsVPN.App</RootNamespace>
+    <ApplicationIcon>Assets\opsvpn.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WPF reads per-monitor DPI awareness from the manifest; the WinForms tray icon follows it. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- WinForms is only used for the tray icon; keep its types out of the global namespace. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\OpsVPN.Core\OpsVPN.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="i18n\*.json" LogicalName="i18n.%(Filename).json" />
+    <Resource Include="Assets\logo.png" />
+    <EmbeddedResource Include="Assets\tray-on.ico" LogicalName="tray-on.ico" />
+    <EmbeddedResource Include="Assets\tray-off.ico" LogicalName="tray-off.ico" />
+    <Resource Include="..\..\..\shared\flags\*.png" Link="flags\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

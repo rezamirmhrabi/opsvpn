@@ -5,7 +5,27 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LoginRequest(
     val username: String,
-    val password: String
+    val password: String,
+    val deviceId: String? = null,
+    val deviceName: String? = null,
+    val platform: String = "android"
+)
+
+@Serializable
+data class AccountDevice(
+    val deviceId: String,
+    val name: String = "",
+    val platform: String = "",
+    val createdAt: String = "",
+    val lastSeen: String = "",
+    val current: Boolean = false,
+    val wireguard: Boolean = false
+)
+
+@Serializable
+data class DevicesResponse(
+    val devices: List<AccountDevice> = emptyList(),
+    val maxDevices: Int = 0
 )
 
 @Serializable

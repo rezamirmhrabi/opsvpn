@@ -1,5 +1,7 @@
 package com.opsvpn.android.core.network
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.opsvpn.android.BuildConfig
 import kotlinx.serialization.json.Json
@@ -52,18 +54,18 @@ interface PanelApi {
 }
 
 /** A readable message from a failed API call ({"message": "..."} bodies included). */
-fun Throwable.readableMessage(): String = when (this) {
+fun Throwable.readableMessage(context: android.content.Context): String = when (this) {
     is HttpException -> {
         val body = runCatching { response()?.errorBody()?.string() }.getOrNull()
         val msg = runCatching {
             Json.parseToJsonElement(body ?: "").jsonObject["message"]?.jsonPrimitive?.content
         }.getOrNull()
         msg ?: when (code()) {
-            401 -> "Wrong username or password"
-            429 -> "Too many attempts, try again later"
-            else -> "Server error (${code()})"
+            401 -> context.tr(R.string.err_wrong_credentials)
+            429 -> context.tr(R.string.err_too_many)
+            else -> context.tr(R.string.err_server, code())
         }
     }
-    is IOException -> "No connection to the server. Check your internet."
-    else -> message ?: "Something went wrong"
+    is IOException -> context.tr(R.string.err_no_connection)
+    else -> message ?: context.tr(R.string.err_generic)
 }

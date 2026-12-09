@@ -20,7 +20,9 @@ val PlumSoft = Color(0xFFF3E9EF)
 val Charcoal = Color(0xFF2B1F2B)
 val Pink = Color(0xFFE27A9F)
 val Cream = Color(0xFFF5F0ED)
-val Green = Color(0xFF16A34A)
+// "Connected" colour: a calm teal that sits well next to the plum brand colours.
+val Green = Color(0xFF14B8A6)
+val GreenDeep = Color(0xFF0F766E)
 val Amber = Color(0xFFF59E0B)
 val Red = Color(0xFFE5484D)
 
@@ -48,12 +50,12 @@ val LightOps = OpsColors(
 )
 
 val DarkOps = OpsColors(
-    canvas = Color(0xFF161016),
-    card = Color(0xFF221A22),
+    canvas = Color(0xFF0C0A0C),
+    card = Color(0xFF17131A),
     ink = Cream,
-    muted = Color(0xFFB0A0AB),
-    line = Color(0xFF33283A),
-    soft = Color(0xFF33223A),
+    muted = Color(0xFFA89AA4),
+    line = Color(0xFF29212A),
+    soft = Color(0xFF241B26),
     accent = Color(0xFFC07FA6),
     isDark = true,
 )

@@ -1,5 +1,7 @@
 package com.opsvpn.android.vpn.engine
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.R
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
@@ -18,6 +20,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class VpnController(
     private val context: Context,
@@ -50,8 +55,27 @@ class VpnController(
         }
     }
 
+    /** Serializes connect/disconnect so two engines never run at once. */
+    private val lifecycle = Mutex()
+    private var connectJob: Job? = null
+
+    /**
+     * Connects, replacing any connection or connection attempt in progress
+     * (switching server or protocol while connecting cancels the old attempt).
+     */
     suspend fun connect(server: ServerNode, protocol: VpnProtocol) {
-        disconnect()
+        connectJob?.cancel()
+        val job = scope.launch {
+            lifecycle.withLock {
+                stopActive()
+                doConnect(server, protocol)
+            }
+        }
+        connectJob = job
+        job.join()
+    }
+
+    private suspend fun doConnect(server: ServerNode, protocol: VpnProtocol) {
 
         val engine = engines[protocol] ?: error("Unsupported protocol $protocol")
         activeEngine = engine
@@ -64,9 +88,10 @@ class VpnController(
         }
 
         try {
+            if (!protocol.isAvailable) error(if (protocol == VpnProtocol.IKEV2) context.tr(R.string.err_ikev2_old_android) else context.tr(R.string.err_protocol_unavailable, protocol.displayName))
             val excludedApps = storage.excludedApps
-            val username = storage.username ?: error("Not logged in")
-            val vpnPass = storage.vpnPassword ?: error("Missing VPN password")
+            val username = storage.username ?: error(context.tr(R.string.err_not_signed_in))
+            val vpnPass = storage.vpnPassword ?: error(context.tr(R.string.err_not_signed_in))
 
             val config: EngineConfig = when (protocol) {
                 VpnProtocol.WIREGUARD -> {
@@ -133,8 +158,11 @@ class VpnController(
                 }
             }
 
-            OpsVpnForegroundService.start(context, server.name, protocol.displayName)
             engine.connect(config)
+            // Start the status notification only once the tunnel is up. Starting a
+            // foreground service and stopping it again before it reaches
+            // startForeground() (a fast failure) makes Android kill the app.
+            OpsVpnForegroundService.start(context, server.name, protocol.displayName)
 
             monitorJob?.cancel()
             monitorJob = scope.launch {
@@ -148,18 +176,28 @@ class VpnController(
         } catch (t: Throwable) {
             stateCollectJob.cancel()
             statsCollectJob.cancel()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { engine.disconnect() } }
+            activeEngine = null
             OpsVpnForegroundService.stop(context)
-            _state.value = VpnState.Error(t.message ?: "Connection error")
+            // A cancelled attempt (user cancelled / switched) is not an error.
+            _state.value = if (t is CancellationException) VpnState.Disconnected
+                           else VpnState.Error(t.message ?: context.tr(R.string.err_generic))
         }
     }
 
     suspend fun disconnect() {
+        connectJob?.cancel()
+        connectJob = null
+        lifecycle.withLock { stopActive() }
+        _state.value = VpnState.Disconnected
+    }
+
+    private suspend fun stopActive() {
         monitorJob?.cancel()
         monitorJob = null
-        activeEngine?.disconnect()
+        activeEngine?.let { e -> kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { e.disconnect() } } }
         activeEngine = null
         OpsVpnForegroundService.stop(context)
-        _state.value = VpnState.Disconnected
         _stats.value = TrafficStats()
     }
 }

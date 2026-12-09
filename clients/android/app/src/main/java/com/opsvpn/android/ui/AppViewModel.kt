@@ -1,5 +1,8 @@
 package com.opsvpn.android.ui
 
+import com.opsvpn.android.core.i18n.tr
+import com.opsvpn.android.core.i18n.AppLocale
+import com.opsvpn.android.R
 import android.app.Activity
 import android.app.Application
 import androidx.compose.runtime.getValue
@@ -12,6 +15,7 @@ import com.opsvpn.android.OpsVpnApplication
 import com.opsvpn.android.core.auth.SignInCancelled
 import com.opsvpn.android.core.auth.SocialSignIn
 import com.opsvpn.android.core.network.AppConfig
+import com.opsvpn.android.core.network.AccountDevice
 import com.opsvpn.android.core.network.AppCredentials
 import com.opsvpn.android.core.network.CodeRequest
 import com.opsvpn.android.core.network.DeleteAccountRequest
@@ -22,8 +26,11 @@ import com.opsvpn.android.core.network.ServerNode
 import com.opsvpn.android.core.network.SignupRequest
 import com.opsvpn.android.core.network.readableMessage
 import com.opsvpn.android.vpn.engine.VpnProtocol
+import com.opsvpn.android.vpn.engine.isAvailable
 import com.opsvpn.android.vpn.engine.VpnState
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -48,14 +55,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var selectedServer by mutableStateOf<ServerNode?>(null); private set
     val latency = mutableStateMapOf<String, Int>() // serverId -> ms, -1 = unreachable
     var me by mutableStateOf<MeResponse?>(null); private set
+    var devices by mutableStateOf<List<AccountDevice>?>(null); private set
+    var devicesError by mutableStateOf<String?>(null); private set
+    private var pollJob: Job? = null
 
-    var protocol by mutableStateOf(VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol } ?: VpnProtocol.WIREGUARD); private set
+    var protocol by mutableStateOf(VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol && it.isAvailable } ?: VpnProtocol.WIREGUARD); private set
     var killSwitch by mutableStateOf(storage.killSwitchEnabled); private set
     var autoConnect by mutableStateOf(storage.autoConnect); private set
     var connectionAlert by mutableStateOf(storage.connectionAlert); private set
     var excludedApps by mutableStateOf(storage.excludedApps.joinToString(", ")); private set
     var favorites by mutableStateOf(storage.favoriteServers); private set
     var themeMode by mutableStateOf(storage.themeMode); private set
+    var languageTag by mutableStateOf(AppLocale.tag(application)); private set
 
     val username: String get() = storage.username ?: ""
     val provider: String get() = storage.authProvider ?: "password"
@@ -75,7 +86,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------------ auth
     private suspend fun signInWith(creds: AppCredentials, provider: String) {
-        val resp = app.api.login(LoginRequest(creds.username, creds.password))
+        val resp = try {
+            app.api.login(LoginRequest(creds.username, creds.password, storage.getOrCreateDeviceId(), deviceName()))
+        } catch (e: retrofit2.HttpException) {
+            val removed = e.code() == 401 &&
+                runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty().contains("\"device_removed\"")
+            if (!removed) throw e
+            // This install was removed from the account earlier; the person signing in now starts it afresh.
+            storage.resetDeviceId()
+            app.api.login(LoginRequest(creds.username, creds.password, storage.getOrCreateDeviceId(), deviceName()))
+        }
+        storage.deviceRemoved = false
         storage.accessToken = resp.accessToken
         storage.refreshToken = resp.refreshToken
         storage.sessionExpiresAt = resp.expiresAt
@@ -87,13 +108,59 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         afterSignIn()
     }
 
+    private fun deviceName(): String {
+        val maker = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }
+        val model = Build.MODEL.orEmpty()
+        return (if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model").trim().take(60)
+    }
+
     private fun afterSignIn() {
-        viewModelScope.launch { runCatching { app.api.me() }.onSuccess { me = it } }
-        viewModelScope.launch {
+        viewModelScope.launch { runCatching { app.api.me() }.onSuccess { me = it }.onFailure { checkRevoked() } }
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            var tick = 0
             while (true) {
-                delay(5 * 60_000L)
-                if (phase == Phase.MAIN) loadServers()
+                delay(60_000L)
+                if (phase != Phase.MAIN) continue
+                if (checkRevoked()) break
+                if (++tick % 5 == 0) loadServers()
             }
+        }
+    }
+
+    /**
+     * The API client drops the session when the server refuses to refresh it, which is what
+     * happens after this device is removed from the account on another device.
+     */
+    private fun checkRevoked(): Boolean {
+        if (phase != Phase.MAIN || !storage.accessToken.isNullOrBlank()) return false
+        pollJob?.cancel()
+        viewModelScope.launch { vpn.disconnect() }
+        me = null
+        devices = null
+        authError = if (storage.deviceRemoved) app.tr(R.string.err_device_removed) else null
+        storage.deviceRemoved = false
+        phase = Phase.AUTH
+        return true
+    }
+
+    // ---------------------------------------------------------------- devices
+    fun loadDevices() {
+        viewModelScope.launch {
+            devicesError = null
+            runCatching { app.api.devices() }
+                .onSuccess { r -> devices = r.devices.sortedWith(compareByDescending<AccountDevice> { it.current }.thenByDescending { it.lastSeen }) }
+                .onFailure { if (!checkRevoked()) devicesError = it.readableMessage(app) }
+        }
+    }
+
+    fun removeDevice(id: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val r = runCatching { app.api.removeDevice(id) }
+            if (r.isSuccess) {
+                devices = devices?.filterNot { it.deviceId == id }
+                onDone(null)
+            } else if (!checkRevoked()) onDone(r.exceptionOrNull()?.readableMessage(app))
         }
     }
 
@@ -106,7 +173,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 block()
             } catch (_: SignInCancelled) {
             } catch (t: Throwable) {
-                authError = t.readableMessage()
+                authError = t.readableMessage(app)
             } finally {
                 busy = null
             }
@@ -124,14 +191,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun google(activity: Activity) = runAuth("google") {
         val clientId = config.google.serverClientId
             ?: runCatching { app.panel.config() }.getOrNull()?.also { config = it }?.google?.serverClientId
-            ?: error("Google sign-in is not available yet")
+            ?: error(app.tr(R.string.err_google_unavailable))
         val token = SocialSignIn.googleIdToken(activity, clientId)
         signInWith(app.panel.google(IdTokenRequest(token)), "google")
     }
 
     fun apple(activity: Activity) {
         if (!config.apple.enabled) {
-            authError = "Apple sign-in is not available yet"
+            authError = app.tr(R.string.err_apple_unavailable)
             return
         }
         busy = "apple"
@@ -144,7 +211,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         when {
             code != null -> runAuth("apple") { signInWith(app.panel.exchange(CodeRequest(code)), "apple") }
             error == "cancelled" -> Unit
-            error != null -> authError = if (error.length > 8 && error.contains(' ')) error else "Apple sign-in failed"
+            error != null -> authError = if (error.length > 8 && error.contains(' ')) error else app.tr(R.string.err_apple_failed)
         }
     }
 
@@ -154,6 +221,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
+        pollJob?.cancel()
+        devices = null
         viewModelScope.launch {
             vpn.disconnect()
             storage.clearAuth()
@@ -167,7 +236,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val user = storage.username
             val pass = storage.vpnPassword
             val result = runCatching {
-                if (user == null || pass == null) error("Not signed in")
+                if (user == null || pass == null) error(app.tr(R.string.err_not_signed_in))
                 app.panel.deleteAccount(DeleteAccountRequest(user, pass))
             }
             if (result.isSuccess) {
@@ -177,14 +246,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 phase = Phase.AUTH
                 onDone(null)
             } else {
-                onDone(result.exceptionOrNull()?.readableMessage())
+                onDone(result.exceptionOrNull()?.readableMessage(app))
             }
         }
     }
 
     // --------------------------------------------------------------- servers
     suspend fun loadServers() {
-        runCatching { app.api.getServers() }.onSuccess { list ->
+        runCatching { app.api.getServers() }.onFailure { checkRevoked() }.onSuccess { list ->
             servers = list
             app.cachedServers = list
             selectedServer = list.firstOrNull { it.id == storage.selectedServerId } ?: selectedServer ?: list.firstOrNull()
@@ -248,8 +317,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------- settings
     fun updateProtocol(p: VpnProtocol) {
+        val changed = p != protocol
         protocol = p
         storage.selectedProtocol = p.id
+        // Switching protocol while connected/connecting reconnects with the new one.
+        val st = vpn.state.value
+        val srv = selectedServer
+        if (changed && srv != null && (st is VpnState.Connected || st is VpnState.Connecting)) {
+            viewModelScope.launch { vpn.connect(srv, p) }
+        }
     }
 
     fun updateKillSwitch(v: Boolean) {
@@ -272,6 +348,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         storage.excludedApps = raw.split(",", "\n").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
 
+    fun updateLanguage(tag: String) {
+        languageTag = tag
+        AppLocale.setTag(app, tag)
+    }
+
     fun updateTheme(mode: String) {
         themeMode = mode
         storage.themeMode = mode
@@ -279,7 +360,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetVpnSettings() {
         storage.resetVpnSettings()
-        protocol = VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol } ?: VpnProtocol.WIREGUARD
+        protocol = VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol && it.isAvailable } ?: VpnProtocol.WIREGUARD
         killSwitch = storage.killSwitchEnabled
         autoConnect = storage.autoConnect
         connectionAlert = storage.connectionAlert
