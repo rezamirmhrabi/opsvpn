@@ -35,6 +35,7 @@ interface Me {
 }
 interface Cfg {
   signupEnabled: boolean;
+  signupClosedReason?: 'disabled' | 'no-servers' | null;
   trialDays: number;
   google: { enabled: boolean };
   apple: { enabled: boolean };
@@ -186,7 +187,7 @@ function authView() {
           </div>
           ${authError ? `<div class="mb-5 flex items-start gap-2.5 rounded-2xl bg-red-500/10 px-4 py-3 text-[14px] text-red-300 ring-1 ring-red-400/20">${icon('alert', 'h-4 w-4 mt-0.5 shrink-0')}<span>${esc(authError)}</span></div>` : ''}
           ${closed
-            ? `<p class="rounded-2xl bg-white/[0.04] px-4 py-4 text-[14px] text-muted">${t('acc.signup.closed')}</p>
+            ? `<p class="rounded-2xl bg-white/[0.04] px-4 py-4 text-[14px] text-muted">${t(cfg?.signupClosedReason === 'no-servers' ? 'acc.signup.noservers' : 'acc.signup.closed')}</p>
                ${site.links.telegram ? `<a href="${esc(site.links.telegram)}"${ext(site.links.telegram)} class="btn-primary mt-4 w-full">${icon('send', 'h-4 w-4')} ${t('cta.support')}</a>` : ''}`
             : `<form id="authForm" class="space-y-4" novalidate>
                 ${field('username', t('acc.user'), 'text', 'username')}
@@ -554,6 +555,7 @@ async function onClick(e: MouseEvent) {
     case 'tab-up':
       tab = el.getAttribute('data-act') === 'tab-up' ? 'up' : 'in';
       authError = '';
+      if (tab === 'up') void loadCfg().then(render);
       return render();
     case 'pw':
       showPw = !showPw;
@@ -583,6 +585,15 @@ async function onClick(e: MouseEvent) {
   }
 }
 
+async function loadCfg() {
+  try {
+    const r = await fetch('/api/app/v1/config', { credentials: 'omit', cache: 'no-store' });
+    if (r.ok) cfg = (await r.json()) as Cfg;
+  } catch {
+    /* keep the last answer */
+  }
+}
+
 export async function mount() {
   document.addEventListener('click', (e) => void onClick(e));
   document.addEventListener('submit', (e) => void onSubmit(e as SubmitEvent));
@@ -593,14 +604,8 @@ export async function mount() {
   const code = q.get('code');
   const err = q.get('error');
   if (code || err) history.replaceState(null, '', '/account');
-  const [s, c] = await Promise.all([
-    loadSite(),
-    fetch('/api/app/v1/config', { credentials: 'omit' })
-      .then((r) => (r.ok ? (r.json() as Promise<Cfg>) : null))
-      .catch(() => null),
-  ]);
+  const [s] = await Promise.all([loadSite(), loadCfg()]);
   site = s.data;
-  cfg = c;
   if (code) {
     try {
       await call('POST', '/exchange', { code });

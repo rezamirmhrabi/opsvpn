@@ -198,6 +198,8 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
     const s = cfg();
     return {
       signupEnabled: s.enabled && store.nodes.length > 0,
+      /** Why sign-up is unavailable, so the website can say it: 'disabled' | 'no-servers' | null. */
+      signupClosedReason: !s.enabled ? 'disabled' : store.nodes.length === 0 ? 'no-servers' : null,
       trialDays: s.trialDays,
       google: { enabled: s.googleClientIds.length > 0, serverClientId: s.googleClientIds[0] ?? null },
       apple: { enabled: s.appleClientIds.length > 0 && !!s.publicUrl },
