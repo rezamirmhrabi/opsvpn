@@ -27,6 +27,21 @@ public sealed record MeResponse
     public string? VpnPassword { get; init; }
 }
 
+public sealed record AccountDevice
+{
+    public string DeviceId { get; init; } = "";
+    public string? Name { get; init; }
+    public string? Platform { get; init; }
+    public string? LastSeen { get; init; }
+    public bool Current { get; init; }
+}
+
+public sealed record DevicesResponse
+{
+    public List<AccountDevice?>? Devices { get; init; }
+    public int? MaxDevices { get; init; }
+}
+
 public sealed record ServerEndpoints
 {
     public PortInfo? Wireguard { get; init; }

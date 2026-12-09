@@ -212,4 +212,13 @@
     <string name="proto_ikev2_win_desc">Windows に標準搭載。ネットワークを切り替えてもすぐに再接続します。</string>
     <string name="kill_switch_win_desc">VPN 外のすべての通信をブロック（再接続中も）</string>
     <string name="signin_done">サインインしました。このタブを閉じて OpsVPN に戻ってください。</string>
+    <string name="devices_manage_desc">アカウントがサインインしているデバイスを確認して削除</string>
+    <string name="this_device">このデバイス</string>
+    <string name="remove_device">削除</string>
+    <string name="remove_device_q">このデバイスを削除しますか？</string>
+    <string name="remove_device_desc">%1$s は OpsVPN からサインアウトされ、WireGuard キーが削除されます。完全に締め出すにはパスワードも変更してください。</string>
+    <string name="last_active">最終アクティブ %1$s</string>
+    <string name="device_unknown">不明なデバイス</string>
+    <string name="no_other_devices">他にサインインしているデバイスはありません。</string>
+    <string name="err_device_removed">このデバイスはアカウントから削除されました。もう一度サインインしてください。</string>
 </resources>

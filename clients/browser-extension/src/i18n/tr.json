@@ -212,5 +212,14 @@
  "proto_ikev2_win_tag": "Windows’a yerleşik",
  "proto_ikev2_win_desc": "Windows’a yerleşik. Ağ değiştirdiğinizde hızla yeniden bağlanır.",
  "kill_switch_win_desc": "VPN dışındaki tüm internet trafiğini engelle, yeniden bağlanırken de",
- "signin_done": "Giriş yaptınız. Bu sekmeyi kapatıp OpsVPN’e dönebilirsiniz."
+ "signin_done": "Giriş yaptınız. Bu sekmeyi kapatıp OpsVPN’e dönebilirsiniz.",
+ "devices_manage_desc": "Hesabınızın açık olduğu cihazları görün ve kaldırın",
+ "this_device": "Bu cihaz",
+ "remove_device": "Kaldır",
+ "remove_device_q": "Bu cihaz kaldırılsın mı?",
+ "remove_device_desc": "%1$s OpsVPN’den çıkarılır ve WireGuard anahtarı silinir. Kalıcı olarak dışarıda tutmak için şifrenizi de değiştirin.",
+ "last_active": "Son etkinlik %1$s",
+ "device_unknown": "Bilinmeyen cihaz",
+ "no_other_devices": "Başka cihazda oturum açık değil.",
+ "err_device_removed": "Bu cihaz hesabınızdan kaldırıldı. Lütfen tekrar giriş yapın."
 }

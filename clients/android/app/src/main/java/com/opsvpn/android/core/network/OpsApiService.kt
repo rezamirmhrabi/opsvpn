@@ -36,6 +36,12 @@ interface OpsApiService {
         @Body request: WireGuardRegisterRequest
     ): WireGuardPeerConfig
 
+    @GET("devices")
+    suspend fun devices(): DevicesResponse
+
+    @DELETE("devices/{deviceId}")
+    suspend fun removeDevice(@Path("deviceId") deviceId: String)
+
     @DELETE("devices/wireguard/{serverId}/{deviceId}")
     suspend fun revokeWireGuard(
         @Path("serverId") serverId: String,
@@ -117,7 +123,14 @@ interface OpsApiService {
                                 .header("Authorization", "Bearer ${parsed.accessToken}")
                                 .build()
                         } else {
-                            if (refreshRes?.code == 401) storage.clearAuth()
+                            if (refreshRes?.code == 401) {
+                                val body = runCatching { refreshRes.body?.string() }.getOrNull().orEmpty()
+                                if (body.contains("\"device_removed\"")) {
+                                    storage.resetDeviceId()
+                                    storage.deviceRemoved = true
+                                }
+                                storage.clearAuth()
+                            }
                             return@authenticator null
                         }
                     }

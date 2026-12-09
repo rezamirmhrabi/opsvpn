@@ -702,6 +702,7 @@ app.delete<{
   const { username } = req.params;
   await pool.query('DELETE FROM radcheck WHERE username = $1', [username]);
   await pool.query('DELETE FROM radreply WHERE username = $1', [username]);
+  await pool.query('DELETE FROM opsvpn_devices WHERE username = $1', [username]).catch(() => undefined);
   const remaining = await listRadiusUsernames();
   const removedPeers = await removeAllWgPeersOfUser(username, remaining);
   return { deleted: true, username, removedWireGuardPeers: removedPeers.length };
@@ -733,10 +734,12 @@ interface ClientClaims {
   typ: 'access' | 'refresh';
   pfp: string;
   exp: number;
+  /** The device this session belongs to (absent for older clients). */
+  did?: string;
 }
 
 function signClientJwt(
-  payload: { username: string; maxDevices: number; pfp: string },
+  payload: { username: string; maxDevices: number; pfp: string; did?: string },
   typ: ClientClaims['typ'],
   ttlSec: number,
 ): string {
@@ -748,6 +751,7 @@ function signClientJwt(
     typ,
     pfp: payload.pfp,
     exp: Math.floor(Date.now() / 1000) + ttlSec,
+    ...(payload.did ? { did: payload.did } : {}),
   };
   const body = b64UrlEncode(JSON.stringify(claims));
   const sig = b64UrlEncode(crypto.createHmac('sha256', CLIENT_JWT_KEY).update(`${header}.${body}`).digest());
@@ -780,17 +784,19 @@ function verifyClientJwt(token: string, typ: ClientClaims['typ']): ClientClaims 
 async function authenticateToken(
   token: string,
   typ: ClientClaims['typ'],
-): Promise<{ username: string; user: RadiusUser } | null> {
+): Promise<{ username: string; user: RadiusUser; deviceId: string | null } | 'device_removed' | null> {
   const claims = verifyClientJwt(token, typ);
   if (!claims) return null;
   const user = await loadRadiusUser(claims.username);
   if (!user) return null;
   if (!timingSafeMatch(claims.pfp, passwordFingerprint(user.password))) return null;
-  return { username: claims.username, user };
+  // A device removed from the account loses its sessions at once.
+  if (claims.did && !(await touchDevice(claims.username, claims.did))) return 'device_removed';
+  return { username: claims.username, user, deviceId: claims.did ?? null };
 }
 
-function issueSession(username: string, user: RadiusUser) {
-  const payload = { username, maxDevices: user.maxDevices, pfp: passwordFingerprint(user.password) };
+function issueSession(username: string, user: RadiusUser, deviceId?: string | null) {
+  const payload = { username, maxDevices: user.maxDevices, pfp: passwordFingerprint(user.password), did: deviceId || undefined };
   return {
     accessToken: signClientJwt(payload, 'access', ACCESS_TTL_SEC),
     refreshToken: signClientJwt(payload, 'refresh', REFRESH_TTL_SEC),
@@ -803,6 +809,106 @@ function issueSession(username: string, user: RadiusUser) {
       vpnPassword: user.password,
     },
   };
+}
+
+// ----------------------------------------------------------------------------
+// Devices signed in to an account (apps send deviceId/deviceName/platform)
+// ----------------------------------------------------------------------------
+
+const DEVICE_PLATFORMS = new Set(['android', 'ios', 'windows', 'macos', 'linux', 'chrome', 'firefox', 'edge']);
+
+/** Device fields from a request body, or null when the client sent none / invalid ones. */
+function deviceFromBody(body: { deviceId?: unknown; deviceName?: unknown; platform?: unknown }) {
+  const id = body.deviceId;
+  if (typeof id !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(id)) return null;
+  const rawName = typeof body.deviceName === 'string' ? body.deviceName : '';
+  const name = rawName.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60);
+  const platform = typeof body.platform === 'string' && DEVICE_PLATFORMS.has(body.platform) ? body.platform : '';
+  return { id, name, platform };
+}
+
+async function upsertDevice(username: string, d: { id: string; name: string; platform: string }) {
+  await pool.query(
+    `INSERT INTO opsvpn_devices (username, device_id, name, platform) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (username, device_id) DO UPDATE
+       SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE opsvpn_devices.name END,
+           platform = CASE WHEN EXCLUDED.platform <> '' THEN EXCLUDED.platform ELSE opsvpn_devices.platform END,
+           last_seen = now()
+       WHERE NOT opsvpn_devices.revoked`,
+    [username, d.id, d.name, d.platform],
+  );
+}
+
+async function isDeviceRevoked(username: string, deviceId: string): Promise<boolean> {
+  const r = await pool
+    .query(`SELECT 1 FROM opsvpn_devices WHERE username = $1 AND device_id = $2 AND revoked`, [username, deviceId])
+    .catch(() => null);
+  return !!r && (r.rowCount ?? 0) > 0;
+}
+
+const lastTouch = new Map<string, number>();
+/** True if the device is still on the account; refreshes last_seen at most once a minute. */
+async function touchDevice(username: string, deviceId: string): Promise<boolean> {
+  const key = `${username}\n${deviceId}`;
+  const now = Date.now();
+  if ((lastTouch.get(key) ?? 0) > now - 60_000) return true;
+  const res = await pool
+    .query(`UPDATE opsvpn_devices SET last_seen = now() WHERE username = $1 AND device_id = $2 AND NOT revoked`, [username, deviceId])
+    .catch(() => null);
+  if (!res) return true; // database hiccup: do not sign everyone out
+  if (res.rowCount === 0) {
+    lastTouch.delete(key);
+    return false;
+  }
+  if (lastTouch.size > 50_000) lastTouch.clear();
+  lastTouch.set(key, now);
+  return true;
+}
+
+async function listDevicesOf(username: string, currentId: string | null) {
+  const rows = await pool.query<{ device_id: string; name: string; platform: string; created_at: Date; last_seen: Date }>(
+    `SELECT device_id, name, platform, created_at, last_seen FROM opsvpn_devices
+      WHERE username = $1 AND NOT revoked ORDER BY last_seen DESC LIMIT 100`,
+    [username],
+  );
+  let wgIds = new Set<string>();
+  try {
+    const conf = await fs.readFile(WG_CONF, 'utf8');
+    wgIds = new Set(
+      listPeerLabels(conf)
+        .map((l) => parseV2Label(l))
+        .filter((p): p is { username: string; deviceId: string } => !!p && p.username === username)
+        .map((p) => p.deviceId),
+    );
+  } catch {
+    // no WireGuard on this node
+  }
+  const devices = rows.rows.map((r) => ({
+    deviceId: r.device_id,
+    name: r.name,
+    platform: r.platform,
+    createdAt: r.created_at.toISOString(),
+    lastSeen: r.last_seen.toISOString(),
+    current: r.device_id === currentId,
+    wireguard: wgIds.has(r.device_id),
+  }));
+  // WireGuard peers of devices that signed in before device tracking existed
+  for (const id of wgIds) {
+    if (!devices.some((d) => d.deviceId === id)) {
+      devices.push({ deviceId: id, name: '', platform: '', createdAt: '', lastSeen: '', current: id === currentId, wireguard: true });
+    }
+  }
+  return devices;
+}
+
+async function removeDevice(username: string, deviceId: string) {
+  await pool.query(
+    `INSERT INTO opsvpn_devices (username, device_id, revoked) VALUES ($1, $2, true)
+     ON CONFLICT (username, device_id) DO UPDATE SET revoked = true`,
+    [username, deviceId],
+  );
+  lastTouch.delete(`${username}\n${deviceId}`);
+  if (fsSync.existsSync(WG_CONF)) await removeWgPeerInternal(username, deviceId);
 }
 
 // ----------------------------------------------------------------------------
@@ -926,7 +1032,7 @@ async function handlePublicClientApi(
   if (!path.startsWith('/api/v1/')) return false;
 
   if (req.method === 'POST' && path === '/api/v1/auth/login') {
-    const body = await readJsonBody<{ username?: unknown; password?: unknown }>(req);
+    const body = await readJsonBody<{ username?: unknown; password?: unknown; deviceId?: unknown; deviceName?: unknown; platform?: unknown }>(req);
     const username = typeof body.username === 'string' ? body.username.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     if (!username || !password || username.length > MAX_USERNAME_LEN) {
@@ -952,7 +1058,13 @@ async function handlePublicClientApi(
       sendJson(res, 401, { message: 'Invalid credentials' });
       return true;
     }
-    sendJson(res, 200, issueSession(username, user));
+    const device = deviceFromBody(body);
+    if (device && (await isDeviceRevoked(username, device.id))) {
+      sendJson(res, 401, { message: 'This device was removed from the account', code: 'device_removed' });
+      return true;
+    }
+    if (device) await upsertDevice(username, device).catch((err) => app.log.warn({ err }, 'Device upsert failed'));
+    sendJson(res, 200, issueSession(username, user, device?.id));
     return true;
   }
 
@@ -962,11 +1074,15 @@ async function handlePublicClientApi(
       typeof body.refreshToken === 'string'
         ? await authenticateToken(body.refreshToken, 'refresh')
         : null;
+    if (session === 'device_removed') {
+      sendJson(res, 401, { message: 'This device was removed from the account', code: 'device_removed' });
+      return true;
+    }
     if (!session) {
       sendJson(res, 401, { message: 'Invalid or expired refresh token' });
       return true;
     }
-    sendJson(res, 200, issueSession(session.username, session.user));
+    sendJson(res, 200, issueSession(session.username, session.user, session.deviceId));
     return true;
   }
 
@@ -974,6 +1090,10 @@ async function handlePublicClientApi(
   const bearer = req.headers.authorization;
   const session =
     bearer && bearer.startsWith('Bearer ') ? await authenticateToken(bearer.slice(7), 'access') : null;
+  if (session === 'device_removed') {
+    sendJson(res, 401, { message: 'This device was removed from the account', code: 'device_removed' });
+    return true;
+  }
   if (!session) {
     sendJson(res, 401, { message: 'Unauthorized' });
     return true;
@@ -1004,7 +1124,7 @@ async function handlePublicClientApi(
   }
 
   if (req.method === 'POST' && path === '/api/v1/devices/wireguard/register') {
-    const body = await readJsonBody<{ deviceId?: unknown; publicKey?: unknown }>(req);
+    const body = await readJsonBody<{ deviceId?: unknown; publicKey?: unknown; deviceName?: unknown; platform?: unknown }>(req);
     const invalid = validateIdentity(username, body.deviceId);
     if (invalid || typeof body.publicKey !== 'string' || !isValidWgKey(body.publicKey)) {
       sendJson(res, 400, { message: invalid || 'Invalid WireGuard publicKey' });
@@ -1016,7 +1136,37 @@ async function handlePublicClientApi(
       body.publicKey,
       user.maxDevices,
     );
+    const device = deviceFromBody(body);
+    if (device) await upsertDevice(username, device).catch(() => undefined);
     sendJson(res, 200, peer);
+    return true;
+  }
+
+  if (req.method === 'GET' && path === '/api/v1/devices') {
+    sendJson(res, 200, { devices: await listDevicesOf(username, session.deviceId), maxDevices: user.maxDevices });
+    return true;
+  }
+
+  const devMatch = /^\/api\/v1\/devices\/([A-Za-z0-9._%-]{1,200})$/.exec(path);
+  if (req.method === 'DELETE' && devMatch) {
+    let deviceId: string;
+    try {
+      deviceId = decodeURIComponent(devMatch[1]);
+    } catch {
+      sendJson(res, 400, { message: 'Invalid deviceId' });
+      return true;
+    }
+    const invalid = validateIdentity(username, deviceId);
+    if (invalid) {
+      sendJson(res, 400, { message: invalid });
+      return true;
+    }
+    if (deviceId === session.deviceId) {
+      sendJson(res, 400, { message: 'Use log out to remove this device' });
+      return true;
+    }
+    await removeDevice(username, deviceId);
+    sendJson(res, 200, { removed: true });
     return true;
   }
 

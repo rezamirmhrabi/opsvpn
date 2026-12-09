@@ -164,14 +164,27 @@ public sealed class AppController
             SettingsStore.Update(s => s with { AccountExpiresAt = me.AccountExpiresAt, AccountCreatedAt = me.CreatedAt, MaxDevices = me.MaxDevices });
             _ = PingAllAsync();
         }
-        catch (OpsError e) when (quiet && e.Key != "err_proxy_auth")
+        catch (OpsError e) when (quiet && e.Key is not ("err_proxy_auth" or "err_device_removed"))
         {
             // keep the cached list
         }
         catch (OpsError e)
         {
             Error = I18n.Error(e.Key, e.Args);
+            if (e.Key is "err_proxy_auth" or "err_device_removed") await SignedOutRemotelyAsync(e);
         }
+        Fire();
+    }
+
+    /// <summary>
+    /// The server ended this session (password changed, or this PC was removed from the account
+    /// on another device): the API client has already forgotten it, so drop the tunnel too.
+    /// </summary>
+    public async Task SignedOutRemotelyAsync(OpsError e)
+    {
+        try { await DisconnectCoreAsync(); } catch { /* service unavailable */ }
+        SettingsStore.Update(s => s with { AccountExpiresAt = null, AccountCreatedAt = null, MaxDevices = null });
+        Error = I18n.Error(e.Key, e.Args);
         Fire();
     }
 

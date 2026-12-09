@@ -60,6 +60,13 @@ const ICONS = {
   globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M3 12h18', 'M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z'],
   star: ['M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
+  phone: ['M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5z', 'M11 18.5h2'],
+  laptop: ['M5 5.5h14v10H5z', 'M2.5 18.5h19'],
+  device: ['M4 5h16v11H4z', 'M9 20h6', 'M12 16v4'],
+};
+const PLATFORM = {
+  android: ['Android', 'phone'], ios: ['iOS', 'phone'], windows: ['Windows', 'laptop'], macos: ['macOS', 'laptop'], linux: ['Linux', 'laptop'],
+  chrome: ['Chrome', 'globe'], firefox: ['Firefox', 'globe'], edge: ['Edge', 'globe'],
 };
 
 function flagEl(cc) {
@@ -296,6 +303,55 @@ function renderSettings() {
   renderLanguages();
 }
 
+function relTime(iso) {
+  const t = Date.parse(iso || '');
+  if (Number.isNaN(t)) return '';
+  const sec = Math.round((t - Date.now()) / 1000);
+  const steps = [[60, 'second'], [3600, 'minute'], [86400, 'hour'], [604800, 'day'], [2629800, 'week'], [31557600, 'month'], [Infinity, 'year']];
+  const div = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2629800, year: 31557600 };
+  const unit = steps.find(([lim]) => Math.abs(sec) < lim)[1];
+  try { return new Intl.RelativeTimeFormat(I18n.locale, { numeric: 'auto' }).format(Math.round(sec / div[unit]), unit); } catch { return fmtDate(iso); }
+}
+
+function renderDevices(list) {
+  $('device-list').replaceChildren(...list.map((d) => {
+    const [platform, ic] = PLATFORM[d.platform] || ['', 'device'];
+    const sub = [platform, d.lastSeen ? I18n.t('last_active', relTime(d.lastSeen)) : ''].filter(Boolean).join(' · ');
+    const name = d.name || I18n.t('device_unknown');
+    const end = d.current
+      ? h('span', { class: 'pill on', text: I18n.t('this_device') })
+      : h('button', { class: 'btn-text', type: 'button', text: I18n.t('remove_device'), onclick: (e) => removeDevice(d, name, e.currentTarget) });
+    return h('li', {}, h('span', { class: 'dev-icon' }, icon(ICONS[ic])),
+      h('span', { class: 'grow' }, h('strong', { text: name, dir: 'auto' }), sub ? h('small', { class: 'muted', text: sub }) : null), end);
+  }));
+  $('devices-empty').classList.toggle('hidden', list.some((d) => !d.current) || !list.length);
+}
+
+async function loadDevices() {
+  showError('devices-error');
+  $('device-list').replaceChildren(h('li', { class: 'muted small', text: I18n.t('loading') }));
+  $('devices-empty').classList.add('hidden');
+  try {
+    renderDevices(await send('devices'));
+  } catch (e) {
+    $('device-list').replaceChildren();
+    showError('devices-error', e);
+    if (e?.key === 'err_device_removed') render(await send('state'));
+  }
+}
+
+async function removeDevice(d, name, btn) {
+  if (!(await confirmDialog(I18n.t('remove_device_q'), I18n.t('remove_device_desc', name), I18n.t('remove_device'), true))) return;
+  btn.disabled = true;
+  showError('devices-error');
+  try {
+    renderDevices(await send('removeDevice', { deviceId: d.deviceId }));
+  } catch (e) {
+    btn.disabled = false;
+    showError('devices-error', e);
+  }
+}
+
 function renderLanguages() {
   const cur = state.settings.lang;
   const opts = [['system', I18n.t('lang_system')], ...OPSVPN.LANGUAGES];
@@ -414,6 +470,7 @@ $$('[data-open]').forEach((b) => {
   b.onclick = () => {
     if (b.dataset.open === 'page-bypass') $('bypass-text').value = state.settings.bypassSites.join(', ');
     openPage(b.dataset.open);
+    if (b.dataset.open === 'page-devices') loadDevices();
   };
 });
 $$('[data-close]').forEach((b) => { b.onclick = closePages; });

@@ -22,7 +22,8 @@ const I18n = (() => {
     const v = args[Number(i) - 1];
     return typeof v === 'number' ? v.toLocaleString(locale()) : String(v ?? '');
   });
-  const locale = () => (lang === 'zh' ? 'zh-CN' : lang);
+  // Darija has no CLDR data of its own in browsers; Moroccan Arabic formats dates and numbers.
+  const locale = () => (lang === 'zh' ? 'zh-CN' : lang === 'ary' ? 'ar-MA' : lang);
 
   return {
     async use(pref) {
@@ -30,7 +31,7 @@ const I18n = (() => {
       if (!Object.keys(fallback).length) fallback = await load('en');
       dict = next === 'en' ? fallback : await load(next).catch(() => fallback);
       lang = next;
-      document.documentElement.lang = locale();
+      document.documentElement.lang = lang === 'ary' ? 'ary' : locale();
       document.documentElement.dir = OPSVPN.RTL.includes(lang) ? 'rtl' : 'ltr';
       return lang;
     },

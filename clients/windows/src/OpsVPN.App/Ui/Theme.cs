@@ -20,8 +20,8 @@ public static class Theme
 
     private static readonly Dictionary<string, string> DarkPalette = new()
     {
-        ["Canvas"] = "#161016", ["Card"] = "#221A22", ["Ink"] = "#F5F0ED", ["Muted"] = "#B0A0AB", ["Line"] = "#33283A",
-        ["Soft"] = "#33223A", ["Accent"] = "#C07FA6", ["Hover"] = "#14FFFFFF", ["Inverse"] = "#FFFFFF", ["OnInverse"] = "#000000",
+        ["Canvas"] = "#0C0A0C", ["Card"] = "#17131A", ["Ink"] = "#F5F0ED", ["Muted"] = "#A89AA4", ["Line"] = "#29212A",
+        ["Soft"] = "#241B26", ["Accent"] = "#C07FA6", ["Hover"] = "#14FFFFFF", ["Inverse"] = "#FFFFFF", ["OnInverse"] = "#000000",
         ["AmberText"] = "#F59E0B",
     };
 

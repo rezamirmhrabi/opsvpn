@@ -31,6 +31,7 @@ object AppLocale {
         Language("zh-CN", "简体中文"),
         Language("ko", "한국어"),
         Language("ar", "العربية"),
+        Language("ary", "الدارجة"),
         Language("ja", "日本語"),
         Language("uk", "Українська"),
     )

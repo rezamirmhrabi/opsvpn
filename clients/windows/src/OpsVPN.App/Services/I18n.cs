@@ -11,14 +11,14 @@ public static class I18n
     [
         ("en", "English"), ("fa", "فارسی"), ("fr", "Français"), ("de", "Deutsch"), ("es", "Español"),
         ("pt", "Português"), ("ru", "Русский"), ("tr", "Türkçe"), ("it", "Italiano"), ("id", "Bahasa Indonesia"),
-        ("hi", "हिन्दी"), ("zh", "简体中文"), ("ko", "한국어"), ("ar", "العربية"), ("ja", "日本語"), ("uk", "Українська"),
+        ("hi", "हिन्दी"), ("zh", "简体中文"), ("ko", "한국어"), ("ar", "العربية"), ("ary", "الدارجة"), ("ja", "日本語"), ("uk", "Українська"),
     ];
 
     private static Dictionary<string, JsonElement> _strings = new();
     private static Dictionary<string, JsonElement> _english = new();
 
     public static string Lang { get; private set; } = "en";
-    public static bool Rtl => Lang is "fa" or "ar";
+    public static bool Rtl => Lang is "fa" or "ar" or "ary";
     public static FlowDirection Flow => Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
     public static CultureInfo Culture { get; private set; } = CultureInfo.GetCultureInfo("en");
 
@@ -34,7 +34,7 @@ public static class I18n
         _english = Load("en");
         _strings = code == "en" ? _english : Load(code);
         Lang = code;
-        Culture = CultureInfo.GetCultureInfo(code == "zh" ? "zh-Hans" : code);
+        Culture = CultureInfo.GetCultureInfo(code switch { "zh" => "zh-Hans", "ary" => "ar-MA", _ => code });
     }
 
     private static Dictionary<string, JsonElement> Load(string code)

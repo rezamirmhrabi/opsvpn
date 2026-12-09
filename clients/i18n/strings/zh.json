@@ -209,5 +209,14 @@
  "proto_ikev2_win_tag": "Windows 内置",
  "proto_ikev2_win_desc": "Windows 内置。切换网络时可快速重连。",
  "kill_switch_win_desc": "阻止 VPN 之外的所有网络流量，重连期间也不例外",
- "signin_done": "您已登录。可以关闭此标签页并返回 OpsVPN。"
+ "signin_done": "您已登录。可以关闭此标签页并返回 OpsVPN。",
+ "devices_manage_desc": "查看账户在哪些设备上登录并移除设备",
+ "this_device": "本设备",
+ "remove_device": "移除",
+ "remove_device_q": "移除此设备？",
+ "remove_device_desc": "%1$s 将退出 OpsVPN，其 WireGuard 密钥会被删除。若要彻底阻止它，请同时修改密码。",
+ "last_active": "最近活动 %1$s",
+ "device_unknown": "未知设备",
+ "no_other_devices": "没有其他已登录的设备。",
+ "err_device_removed": "此设备已从您的账户中移除，请重新登录。"
 }

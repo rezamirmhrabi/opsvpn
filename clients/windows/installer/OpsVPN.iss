@@ -1,5 +1,5 @@
 ; OpsVPN for Windows - Inno Setup script (build on Windows: iscc installer\OpsVPN.iss after build.sh/publish).
-#define AppVersion "2.0.0"
+#define AppVersion "2.1.0"
 
 [Setup]
 AppId={{6E0E4B3A-6A1D-4E57-9C1E-0D3B5B0F9A21}

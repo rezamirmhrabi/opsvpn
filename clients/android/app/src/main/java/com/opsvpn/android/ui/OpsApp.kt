@@ -44,7 +44,7 @@ private enum class Tab(val label: Int, val icon: ImageVector) {
     SETTINGS(R.string.settings, Icons.Rounded.Settings),
 }
 
-private enum class Sub { ACCOUNT, VPN_SETTINGS, PROTOCOL, APP_SETTINGS, LANGUAGE }
+private enum class Sub { ACCOUNT, DEVICES, VPN_SETTINGS, PROTOCOL, APP_SETTINGS, LANGUAGE }
 
 @Composable
 fun OpsApp(vm: AppViewModel) {
@@ -109,7 +109,8 @@ private fun MainShell(vm: AppViewModel) {
             (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { if (targetState.first != null && initialState.first == null) it / 6 else -it / 6 }) togetherWith fadeOut(tween(180))
         }, label = "nav") { (s, t) ->
             when (s) {
-                Sub.ACCOUNT -> AccountScreen(vm.username, vm.provider, vm.me, onBack = { stack.removeLastOrNull() }, onLogout = { stack.clear(); vm.logout() }, onDelete = { done -> vm.deleteAccount(done) })
+                Sub.ACCOUNT -> AccountScreen(vm.username, vm.provider, vm.me, onBack = { stack.removeLastOrNull() }, onDevices = { stack.add(Sub.DEVICES) }, onLogout = { stack.clear(); vm.logout() }, onDelete = { done -> vm.deleteAccount(done) })
+                Sub.DEVICES -> DevicesScreen(vm.devices, vm.devicesError, vm.me?.maxDevices, onLoad = vm::loadDevices, onRemove = vm::removeDevice, onBack = { stack.removeLastOrNull() })
                 Sub.VPN_SETTINGS -> VpnSettingsScreen(
                     vm.protocol, vm.killSwitch, vm.autoConnect, vm.connectionAlert, vm.excludedApps,
                     onBack = { stack.removeLastOrNull() }, onProtocol = { stack.add(Sub.PROTOCOL) },

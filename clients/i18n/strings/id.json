@@ -209,5 +209,14 @@
  "proto_ikev2_win_tag": "Bawaan Windows",
  "proto_ikev2_win_desc": "Bawaan Windows. Cepat tersambung ulang saat Anda berganti jaringan.",
  "kill_switch_win_desc": "Blokir semua lalu lintas internet di luar VPN, juga saat tersambung ulang",
- "signin_done": "Anda sudah masuk. Anda bisa menutup tab ini dan kembali ke OpsVPN."
+ "signin_done": "Anda sudah masuk. Anda bisa menutup tab ini dan kembali ke OpsVPN.",
+ "devices_manage_desc": "Lihat di mana akun Anda masuk dan hapus perangkat",
+ "this_device": "Perangkat ini",
+ "remove_device": "Hapus",
+ "remove_device_q": "Hapus perangkat ini?",
+ "remove_device_desc": "%1$s dikeluarkan dari OpsVPN dan kunci WireGuard-nya dihapus. Agar tidak bisa masuk lagi, ubah juga kata sandi Anda.",
+ "last_active": "Terakhir aktif %1$s",
+ "device_unknown": "Perangkat tidak dikenal",
+ "no_other_devices": "Tidak ada perangkat lain yang masuk.",
+ "err_device_removed": "Perangkat ini dihapus dari akun Anda. Silakan masuk lagi."
 }

@@ -14,8 +14,8 @@
       <SolidColorBrush x:Key="Accent" Color="#7B4A6A"/>
       <SolidColorBrush x:Key="Plum" Color="#7B4A6A"/>
       <SolidColorBrush x:Key="PlumDeep" Color="#5A334D"/>
-      <SolidColorBrush x:Key="Green" Color="#16A34A"/>
-      <SolidColorBrush x:Key="GreenSoft" Color="#1A16A34A"/>
+      <SolidColorBrush x:Key="Green" Color="#14B8A6"/>
+      <SolidColorBrush x:Key="GreenSoft" Color="#1A14B8A6"/>
       <SolidColorBrush x:Key="Red" Color="#E5484D"/>
       <SolidColorBrush x:Key="RedSoft" Color="#1AE5484D"/>
       <SolidColorBrush x:Key="Amber" Color="#F59E0B"/>

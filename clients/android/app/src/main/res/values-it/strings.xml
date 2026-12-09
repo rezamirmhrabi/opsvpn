@@ -215,4 +215,13 @@
     <string name="proto_ikev2_win_desc">Integrato in Windows. Si riconnette rapidamente quando cambi rete.</string>
     <string name="kill_switch_win_desc">Blocca tutto il traffico Internet fuori dalla VPN, anche durante la riconnessione</string>
     <string name="signin_done">Hai effettuato l’accesso. Puoi chiudere questa scheda e tornare a OpsVPN.</string>
+    <string name="devices_manage_desc">Vedi dove è connesso il tuo account e rimuovi dispositivi</string>
+    <string name="this_device">Questo dispositivo</string>
+    <string name="remove_device">Rimuovi</string>
+    <string name="remove_device_q">Rimuovere questo dispositivo?</string>
+    <string name="remove_device_desc">%1$s viene disconnesso da OpsVPN e la sua chiave WireGuard eliminata. Per escluderlo del tutto, cambia anche la password.</string>
+    <string name="last_active">Ultima attività %1$s</string>
+    <string name="device_unknown">Dispositivo sconosciuto</string>
+    <string name="no_other_devices">Nessun altro dispositivo connesso.</string>
+    <string name="err_device_removed">Questo dispositivo è stato rimosso dal tuo account. Accedi di nuovo.</string>
 </resources>

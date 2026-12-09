@@ -212,5 +212,14 @@
  "proto_ikev2_win_tag": "Intégré à Windows",
  "proto_ikev2_win_desc": "Intégré à Windows. Se reconnecte rapidement quand vous changez de réseau.",
  "kill_switch_win_desc": "Bloquer tout trafic Internet hors du VPN, y compris pendant la reconnexion",
- "signin_done": "Vous êtes connecté. Vous pouvez fermer cet onglet et revenir à OpsVPN."
+ "signin_done": "Vous êtes connecté. Vous pouvez fermer cet onglet et revenir à OpsVPN.",
+ "devices_manage_desc": "Voir où votre compte est connecté et retirer des appareils",
+ "this_device": "Cet appareil",
+ "remove_device": "Retirer",
+ "remove_device_q": "Retirer cet appareil ?",
+ "remove_device_desc": "%1$s est déconnecté d’OpsVPN et sa clé WireGuard est supprimée. Pour l’écarter définitivement, changez aussi votre mot de passe.",
+ "last_active": "Dernière activité %1$s",
+ "device_unknown": "Appareil inconnu",
+ "no_other_devices": "Aucun autre appareil n’est connecté.",
+ "err_device_removed": "Cet appareil a été retiré de votre compte. Reconnectez-vous."
 }

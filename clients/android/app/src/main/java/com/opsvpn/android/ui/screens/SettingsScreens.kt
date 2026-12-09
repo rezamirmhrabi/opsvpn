@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opsvpn.android.BuildConfig
 import com.opsvpn.android.core.i18n.AppLocale
+import com.opsvpn.android.core.network.AccountDevice
 import com.opsvpn.android.core.network.MeResponse
 import com.opsvpn.android.ui.components.*
 import com.opsvpn.android.ui.theme.*
@@ -260,6 +261,7 @@ fun AccountScreen(
     provider: String,
     me: MeResponse?,
     onBack: () -> Unit,
+    onDevices: () -> Unit,
     onLogout: () -> Unit,
     onDelete: ((String?) -> Unit) -> Unit,
 ) {
@@ -306,7 +308,7 @@ fun AccountScreen(
             }
             SectionLabel(stringResource(R.string.account))
             OpsCard {
-                SettingRow(stringResource(R.string.devices), stringResource(R.string.devices_desc), Icons.Rounded.Devices, value = me?.maxDevices?.toString() ?: "–", showChevron = false)
+                SettingRow(stringResource(R.string.devices), stringResource(R.string.devices_manage_desc), Icons.Rounded.Devices, value = me?.maxDevices?.let { pluralStringResource(R.plurals.devices_count, it, it) }, onClick = onDevices)
                 RowDivider()
                 SettingRow(stringResource(R.string.member_since), null, Icons.Rounded.CalendarMonth, value = fmtDate(me?.createdAt) ?: "–", showChevron = false)
                 RowDivider()
@@ -349,6 +351,116 @@ fun AccountScreen(
                 }, enabled = !deleting) { Text(if (deleting) stringResource(R.string.deleting) else stringResource(R.string.delete), color = Red) }
             },
             dismissButton = { TextButton({ confirmDelete = false }, enabled = !deleting) { Text(stringResource(R.string.cancel), color = c.ink) } },
+            containerColor = c.card,
+        )
+    }
+}
+
+private fun platformIcon(p: String) = when (p) {
+    "android" -> Icons.Rounded.PhoneAndroid
+    "ios" -> Icons.Rounded.PhoneIphone
+    "windows" -> Icons.Rounded.LaptopWindows
+    "macos" -> Icons.Rounded.LaptopMac
+    "linux" -> Icons.Rounded.Computer
+    "chrome", "firefox", "edge" -> Icons.Rounded.Public
+    else -> Icons.Rounded.Devices
+}
+
+private fun platformLabel(p: String) = when (p) {
+    "android" -> "Android"; "ios" -> "iOS"; "windows" -> "Windows"; "macos" -> "macOS"; "linux" -> "Linux"
+    "chrome" -> "Chrome"; "firefox" -> "Firefox"; "edge" -> "Edge"; else -> ""
+}
+
+@Composable
+private fun relativeTime(iso: String): String? {
+    val t = runCatching { Instant.parse(iso).toEpochMilli() }.getOrNull() ?: return null
+    return android.text.format.DateUtils.getRelativeTimeSpanString(
+        t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS,
+    ).toString()
+}
+
+/** Where this account is signed in; any other device can be removed from here. */
+@Composable
+fun DevicesScreen(
+    devices: List<AccountDevice>?,
+    error: String?,
+    maxDevices: Int?,
+    onLoad: () -> Unit,
+    onRemove: (String, (String?) -> Unit) -> Unit,
+    onBack: () -> Unit,
+) {
+    val c = Ops.colors
+    LaunchedEffect(Unit) { onLoad() }
+    var pending by remember { mutableStateOf<AccountDevice?>(null) }
+    var removing by remember { mutableStateOf(false) }
+    var removeError by remember { mutableStateOf<String?>(null) }
+
+    ScreenScaffold(stringResource(R.string.devices), onBack) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.devices_manage_desc), color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
+            if (maxDevices != null) {
+                Text(stringResource(R.string.devices_desc) + " · " + maxDevices, color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+            }
+            when {
+                devices == null && error != null -> OpsCard {
+                    Column(Modifier.padding(20.dp)) {
+                        Text(error, color = Red, fontSize = 14.sp)
+                        TextButton(onLoad) { Text(stringResource(R.string.refresh), color = c.accent) }
+                    }
+                }
+                devices == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                }
+                else -> {
+                    OpsCard {
+                        devices.forEachIndexed { i, d ->
+                            if (i > 0) RowDivider()
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(40.dp).clip(CircleShape).background(c.soft), contentAlignment = Alignment.Center) {
+                                    Icon(platformIcon(d.platform), null, tint = c.accent, modifier = Modifier.size(22.dp))
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(d.name.ifBlank { stringResource(R.string.device_unknown) }, color = c.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    val sub = listOfNotNull(
+                                        platformLabel(d.platform).ifBlank { null },
+                                        relativeTime(d.lastSeen)?.let { stringResource(R.string.last_active, it) },
+                                    ).joinToString(" · ")
+                                    if (sub.isNotEmpty()) Text(sub, color = c.muted, fontSize = 13.sp, maxLines = 1)
+                                }
+                                if (d.current) Pill(stringResource(R.string.this_device), Green)
+                                else TextButton({ removeError = null; pending = d }) { Text(stringResource(R.string.remove_device), color = Red) }
+                            }
+                        }
+                    }
+                    if (devices.none { !it.current }) {
+                        Text(stringResource(R.string.no_other_devices), color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, top = 14.dp))
+                    }
+                    error?.let { Text(it, color = Red, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = 10.dp)) }
+                }
+            }
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+    pending?.let { d ->
+        val label = d.name.ifBlank { stringResource(R.string.device_unknown) }
+        AlertDialog(
+            onDismissRequest = { if (!removing) pending = null },
+            title = { Text(stringResource(R.string.remove_device_q)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.remove_device_desc, label))
+                    removeError?.let { Text(it, color = Red, modifier = Modifier.padding(top = 10.dp)) }
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    removing = true
+                    removeError = null
+                    onRemove(d.deviceId) { err -> removing = false; removeError = err; if (err == null) pending = null }
+                }, enabled = !removing) { Text(stringResource(R.string.remove_device), color = Red) }
+            },
+            dismissButton = { TextButton({ pending = null }, enabled = !removing) { Text(stringResource(R.string.cancel), color = c.ink) } },
             containerColor = c.card,
         )
     }

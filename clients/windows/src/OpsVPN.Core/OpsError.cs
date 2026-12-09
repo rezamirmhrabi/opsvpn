@@ -10,6 +10,8 @@ public sealed class OpsError : Exception
     public object[] Args { get; }
     public int Status { get; init; }
     public string? Detail { get; init; }
+    /// <summary>Machine-readable reason from the API, e.g. "device_removed".</summary>
+    public string? Code { get; init; }
 
     public OpsError(string key, params object[] args) : base(key)
     {

@@ -215,4 +215,13 @@
     <string name="proto_ikev2_win_desc">Windows’a yerleşik. Ağ değiştirdiğinizde hızla yeniden bağlanır.</string>
     <string name="kill_switch_win_desc">VPN dışındaki tüm internet trafiğini engelle, yeniden bağlanırken de</string>
     <string name="signin_done">Giriş yaptınız. Bu sekmeyi kapatıp OpsVPN’e dönebilirsiniz.</string>
+    <string name="devices_manage_desc">Hesabınızın açık olduğu cihazları görün ve kaldırın</string>
+    <string name="this_device">Bu cihaz</string>
+    <string name="remove_device">Kaldır</string>
+    <string name="remove_device_q">Bu cihaz kaldırılsın mı?</string>
+    <string name="remove_device_desc">%1$s OpsVPN’den çıkarılır ve WireGuard anahtarı silinir. Kalıcı olarak dışarıda tutmak için şifrenizi de değiştirin.</string>
+    <string name="last_active">Son etkinlik %1$s</string>
+    <string name="device_unknown">Bilinmeyen cihaz</string>
+    <string name="no_other_devices">Başka cihazda oturum açık değil.</string>
+    <string name="err_device_removed">Bu cihaz hesabınızdan kaldırıldı. Lütfen tekrar giriş yapın.</string>
 </resources>

@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using OpsVPN.App.Services;
+using OpsVPN.Core;
 using OpsVPN.Core.Models;
 using OpsVPN.Core.Vpn;
 using static OpsVPN.App.Ui.Kit;
@@ -69,7 +70,7 @@ public sealed class MainWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && _overlay.Visibility == Visibility.Visible) CloseDialog();
-            else if (e.Key == Key.Escape && _screen is "protocol" or "language") Go("settings");
+            else if (e.Key == Key.Escape && _screen is "protocol" or "language" or "devices") Go("settings");
         };
         Render();
     }
@@ -103,6 +104,7 @@ public sealed class MainWindow : Window
             "settings" => SettingsScreen(),
             "protocol" => ProtocolPage(),
             "language" => LanguagePage(),
+            "devices" => DevicesPage(),
             _ => Home(),
         };
         RenderTabs();
@@ -468,6 +470,7 @@ public sealed class MainWindow : Window
             s.AccountCreatedAt is not null ? Row(null, Muted(I18n.T("member_since"), 13.5), Text(I18n.Date(s.AccountCreatedAt), 13.5, FontWeights.SemiBold)) : null));
 
         var accountActions = Card(Stack(0,
+            ListRow(IconBox(Icons.Devices), I18n.T("devices"), I18n.T("devices_manage_desc"), OpenDevices, Icon(Chevron, 12, "Muted")),
             ListRow(IconBox(Icons.Link), I18n.T("manage_account"), I18n.T("manage_account_desc"), () => Open(Website), Icon(Chevron, 12, "Muted")),
             ListRow(IconBox(Icons.SignOut), I18n.T("log_out"), null, () => Confirm(I18n.T("log_out_q"), I18n.T("log_out_desc"), I18n.T("log_out"), false,
                 () => Do(_app.SignOutAsync))),
@@ -568,6 +571,98 @@ public sealed class MainWindow : Window
         return Stack(12, Header(I18n.T("language")), Card(rows, new Thickness(2)));
     }
 
+    // ================================================================== devices
+
+    private List<AccountDevice>? _devices;
+    private string? _devicesError;
+
+    private void OpenDevices()
+    {
+        _devices = null;
+        _devicesError = null;
+        Go("devices");
+        _ = LoadDevicesAsync();
+    }
+
+    private async Task LoadDevicesAsync()
+    {
+        try
+        {
+            _devices = await _app.Api.DevicesAsync();
+            _devicesError = null;
+        }
+        catch (OpsError e) when (e.Key is "err_device_removed" or "err_proxy_auth")
+        {
+            await _app.SignedOutRemotelyAsync(e);
+            return;
+        }
+        catch (OpsError e) { _devicesError = I18n.Error(e.Key, e.Args); }
+        catch (Exception) { _devicesError = I18n.T("err_generic"); }
+        if (_screen == "devices") Render();
+    }
+
+    private async Task RemoveDeviceAsync(AccountDevice d)
+    {
+        try
+        {
+            await _app.Api.RemoveDeviceAsync(d.DeviceId);
+            _devices = _devices?.Where(x => x.DeviceId != d.DeviceId).ToList();
+            _devicesError = null;
+        }
+        catch (OpsError e) when (e.Key is "err_device_removed" or "err_proxy_auth")
+        {
+            await _app.SignedOutRemotelyAsync(e);
+        }
+        catch (OpsError e) { _devicesError = I18n.Error(e.Key, e.Args, e.Detail); }
+        catch (Exception) { _devicesError = I18n.T("err_generic"); }
+    }
+
+    private static (string Label, string Glyph) PlatformInfo(string? p) => p switch
+    {
+        "android" => ("Android", Icons.Phone),
+        "ios" => ("iOS", Icons.Phone),
+        "windows" => ("Windows", Icons.Laptop),
+        "macos" => ("macOS", Icons.Laptop),
+        "linux" => ("Linux", Icons.Laptop),
+        "chrome" => ("Chrome", Icons.Globe),
+        "firefox" => ("Firefox", Icons.Globe),
+        "edge" => ("Edge", Icons.Globe),
+        _ => ("", Icons.Devices),
+    };
+
+    private UIElement DevicesPage()
+    {
+        var parts = new List<UIElement?> { Header(I18n.T("devices")), Muted(I18n.T("devices_manage_desc"), 13) };
+        if (_devicesError is { } err) parts.Add(Note(err, "Red", "RedSoft"));
+        if (_devices is null)
+        {
+            if (_devicesError is null) parts.Add(Center(Muted(I18n.T("loading"), 13)));
+            else parts.Add(Btn(I18n.T("refresh"), "outline", () => { _devicesError = null; Render(); _ = LoadDevicesAsync(); }));
+            return Stack(12, parts.ToArray());
+        }
+        var rows = new StackPanel();
+        foreach (var d in _devices)
+        {
+            var (platform, glyph) = PlatformInfo(d.Platform);
+            var name = string.IsNullOrWhiteSpace(d.Name) ? I18n.T("device_unknown") : d.Name!;
+            var when = DateTimeOffset.TryParse(d.LastSeen, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var seen)
+                ? I18n.T("last_active", seen.ToLocalTime().ToString("g", I18n.Culture)) : "";
+            var sub = string.Join(" · ", new[] { platform, when }.Where(x => x.Length > 0));
+            UIElement end;
+            if (d.Current) end = Pill(I18n.T("this_device"), "Green", "GreenSoft");
+            else
+            {
+                var dev = d;
+                end = Btn(I18n.T("remove_device"), "outline", () => Confirm(I18n.T("remove_device_q"), I18n.T("remove_device_desc", name), I18n.T("remove_device"), true,
+                    () => Do(() => RemoveDeviceAsync(dev))));
+            }
+            rows.Children.Add(ListRow(IconBox(glyph), name, sub.Length > 0 ? sub : null, null, end));
+        }
+        parts.Add(Card(rows, new Thickness(2)));
+        if (!_devices.Any(x => !x.Current)) parts.Add(Center(Muted(I18n.T("no_other_devices"), 13)));
+        return Stack(12, parts.ToArray());
+    }
+
     private UIElement Header(string title) =>
         Row(IconButton(BackArrow, I18n.T("back"), () => Go("settings")), Text(title, 19, FontWeights.Bold));
 
@@ -583,7 +678,7 @@ public sealed class MainWindow : Window
         bar.SetResourceReference(Border.BackgroundProperty, "Card");
         bar.SetResourceReference(Border.BorderBrushProperty, "Line");
         var grid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
-        var active = _screen is "protocol" or "language" ? "settings" : _screen;
+        var active = _screen is "protocol" or "language" or "devices" ? "settings" : _screen;
         foreach (var (screen, glyph, label) in new[] { ("home", Icons.Power, "tab_vpn"), ("locations", Icons.Location, "locations"), ("settings", Icons.Settings, "settings") })
         {
             var on = active == screen;

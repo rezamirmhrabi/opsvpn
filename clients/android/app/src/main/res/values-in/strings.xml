@@ -212,4 +212,13 @@
     <string name="proto_ikev2_win_desc">Bawaan Windows. Cepat tersambung ulang saat Anda berganti jaringan.</string>
     <string name="kill_switch_win_desc">Blokir semua lalu lintas internet di luar VPN, juga saat tersambung ulang</string>
     <string name="signin_done">Anda sudah masuk. Anda bisa menutup tab ini dan kembali ke OpsVPN.</string>
+    <string name="devices_manage_desc">Lihat di mana akun Anda masuk dan hapus perangkat</string>
+    <string name="this_device">Perangkat ini</string>
+    <string name="remove_device">Hapus</string>
+    <string name="remove_device_q">Hapus perangkat ini?</string>
+    <string name="remove_device_desc">%1$s dikeluarkan dari OpsVPN dan kunci WireGuard-nya dihapus. Agar tidak bisa masuk lagi, ubah juga kata sandi Anda.</string>
+    <string name="last_active">Terakhir aktif %1$s</string>
+    <string name="device_unknown">Perangkat tidak dikenal</string>
+    <string name="no_other_devices">Tidak ada perangkat lain yang masuk.</string>
+    <string name="err_device_removed">Perangkat ini dihapus dari akun Anda. Silakan masuk lagi.</string>
 </resources>

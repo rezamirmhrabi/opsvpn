@@ -141,7 +141,7 @@ private fun PowerButton(connected: Boolean, connecting: Boolean, accent: Color, 
         }
         Box(
             Modifier.size(170.dp).scale(scale).clip(CircleShape)
-                .background(if (connected) Brush.linearGradient(listOf(Green, Color(0xFF0E8A3E))) else Brush.linearGradient(listOf(Plum, PlumDeep)))
+                .background(if (connected) Brush.linearGradient(listOf(Green, GreenDeep)) else Brush.linearGradient(listOf(Plum, PlumDeep)))
                 .border(6.dp, c.card.copy(alpha = 0.7f), CircleShape)
                 .clickable(interactionSource = press, indication = ripple(color = Color.White), onClick = onClick),
             contentAlignment = Alignment.Center,

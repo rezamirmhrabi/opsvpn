@@ -14,7 +14,7 @@ import path from 'node:path';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const clients = path.resolve(here, '..');
-const LANGS = ['en', 'fa', 'fr', 'de', 'es', 'pt', 'ru', 'tr', 'it', 'id', 'hi', 'zh', 'ko', 'ar', 'ja', 'uk'];
+const LANGS = ['en', 'fa', 'fr', 'de', 'es', 'pt', 'ru', 'tr', 'it', 'id', 'hi', 'zh', 'ko', 'ar', 'ja', 'uk', 'ary'];
 const load = (l) => JSON.parse(fs.readFileSync(path.join(here, 'strings', `${l}.json`), 'utf8'));
 const strings = Object.fromEntries(LANGS.map((l) => [l, load(l)]));
 const en = strings.en;
@@ -44,7 +44,7 @@ const write = (file, text) => {
 };
 
 // ----------------------------------------------------------------- Android
-const ANDROID_DIRS = { en: 'values', id: 'values-in', zh: 'values-zh' };
+const ANDROID_DIRS = { en: 'values', id: 'values-in', zh: 'values-zh', ary: 'values-b+ary' };
 const xmlEsc = (s) => s
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n')
@@ -73,7 +73,8 @@ for (const l of LANGS) {
 }
 
 // Store listing name/description (Chrome Web Store / AMO pick these by locale).
-const CHROME_LOCALES = { pt: ['pt_BR', 'pt_PT'], zh: ['zh_CN'] };
+// Chrome has no Darija locale; the extension still offers it in its own language menu.
+const CHROME_LOCALES = { pt: ['pt_BR', 'pt_PT'], zh: ['zh_CN'], ary: [] };
 const DESC = {
   en: 'Encrypt your browsing with OpsVPN: one tap, servers worldwide, WebRTC and DNS leak protection.',
   fa: 'مرور خود را با OpsVPN رمزگذاری کنید: با یک لمس، سرورها در سراسر جهان، جلوگیری از نشت WebRTC و DNS.',
@@ -90,6 +91,7 @@ const DESC = {
   ko: 'OpsVPN으로 브라우징을 암호화하세요. 원클릭 연결, 전 세계 서버, WebRTC 및 DNS 유출 방지.',
   ar: 'شفّر تصفحك مع OpsVPN: نقرة واحدة، خوادم حول العالم، وحماية من تسرّب WebRTC وDNS.',
   ja: 'OpsVPN でブラウジングを暗号化：ワンタップ接続、世界中のサーバー、WebRTC・DNS 漏えい防止。',
+  ary: 'شفّر التصفح ديالك مع OpsVPN: بنقرة وحدة، سيرفورات ف العالم كامل، وحماية من تسريب WebRTC و DNS.',
   uk: 'Шифруйте трафік браузера з OpsVPN: один дотик, сервери по всьому світу, захист від витоків WebRTC і DNS.',
 };
 fs.rmSync(path.join(clients, 'browser-extension/src/_locales'), { recursive: true, force: true });

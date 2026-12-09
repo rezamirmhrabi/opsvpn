@@ -15,6 +15,7 @@ import com.opsvpn.android.OpsVpnApplication
 import com.opsvpn.android.core.auth.SignInCancelled
 import com.opsvpn.android.core.auth.SocialSignIn
 import com.opsvpn.android.core.network.AppConfig
+import com.opsvpn.android.core.network.AccountDevice
 import com.opsvpn.android.core.network.AppCredentials
 import com.opsvpn.android.core.network.CodeRequest
 import com.opsvpn.android.core.network.DeleteAccountRequest
@@ -27,7 +28,9 @@ import com.opsvpn.android.core.network.readableMessage
 import com.opsvpn.android.vpn.engine.VpnProtocol
 import com.opsvpn.android.vpn.engine.isAvailable
 import com.opsvpn.android.vpn.engine.VpnState
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -52,6 +55,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var selectedServer by mutableStateOf<ServerNode?>(null); private set
     val latency = mutableStateMapOf<String, Int>() // serverId -> ms, -1 = unreachable
     var me by mutableStateOf<MeResponse?>(null); private set
+    var devices by mutableStateOf<List<AccountDevice>?>(null); private set
+    var devicesError by mutableStateOf<String?>(null); private set
+    private var pollJob: Job? = null
 
     var protocol by mutableStateOf(VpnProtocol.entries.firstOrNull { it.id == storage.selectedProtocol && it.isAvailable } ?: VpnProtocol.WIREGUARD); private set
     var killSwitch by mutableStateOf(storage.killSwitchEnabled); private set
@@ -80,7 +86,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------------ auth
     private suspend fun signInWith(creds: AppCredentials, provider: String) {
-        val resp = app.api.login(LoginRequest(creds.username, creds.password))
+        val resp = try {
+            app.api.login(LoginRequest(creds.username, creds.password, storage.getOrCreateDeviceId(), deviceName()))
+        } catch (e: retrofit2.HttpException) {
+            val removed = e.code() == 401 &&
+                runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty().contains("\"device_removed\"")
+            if (!removed) throw e
+            // This install was removed from the account earlier; the person signing in now starts it afresh.
+            storage.resetDeviceId()
+            app.api.login(LoginRequest(creds.username, creds.password, storage.getOrCreateDeviceId(), deviceName()))
+        }
+        storage.deviceRemoved = false
         storage.accessToken = resp.accessToken
         storage.refreshToken = resp.refreshToken
         storage.sessionExpiresAt = resp.expiresAt
@@ -92,13 +108,59 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         afterSignIn()
     }
 
+    private fun deviceName(): String {
+        val maker = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }
+        val model = Build.MODEL.orEmpty()
+        return (if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model").trim().take(60)
+    }
+
     private fun afterSignIn() {
-        viewModelScope.launch { runCatching { app.api.me() }.onSuccess { me = it } }
-        viewModelScope.launch {
+        viewModelScope.launch { runCatching { app.api.me() }.onSuccess { me = it }.onFailure { checkRevoked() } }
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            var tick = 0
             while (true) {
-                delay(5 * 60_000L)
-                if (phase == Phase.MAIN) loadServers()
+                delay(60_000L)
+                if (phase != Phase.MAIN) continue
+                if (checkRevoked()) break
+                if (++tick % 5 == 0) loadServers()
             }
+        }
+    }
+
+    /**
+     * The API client drops the session when the server refuses to refresh it, which is what
+     * happens after this device is removed from the account on another device.
+     */
+    private fun checkRevoked(): Boolean {
+        if (phase != Phase.MAIN || !storage.accessToken.isNullOrBlank()) return false
+        pollJob?.cancel()
+        viewModelScope.launch { vpn.disconnect() }
+        me = null
+        devices = null
+        authError = if (storage.deviceRemoved) app.tr(R.string.err_device_removed) else null
+        storage.deviceRemoved = false
+        phase = Phase.AUTH
+        return true
+    }
+
+    // ---------------------------------------------------------------- devices
+    fun loadDevices() {
+        viewModelScope.launch {
+            devicesError = null
+            runCatching { app.api.devices() }
+                .onSuccess { r -> devices = r.devices.sortedWith(compareByDescending<AccountDevice> { it.current }.thenByDescending { it.lastSeen }) }
+                .onFailure { if (!checkRevoked()) devicesError = it.readableMessage(app) }
+        }
+    }
+
+    fun removeDevice(id: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val r = runCatching { app.api.removeDevice(id) }
+            if (r.isSuccess) {
+                devices = devices?.filterNot { it.deviceId == id }
+                onDone(null)
+            } else if (!checkRevoked()) onDone(r.exceptionOrNull()?.readableMessage(app))
         }
     }
 
@@ -159,6 +221,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
+        pollJob?.cancel()
+        devices = null
         viewModelScope.launch {
             vpn.disconnect()
             storage.clearAuth()
@@ -189,7 +253,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // --------------------------------------------------------------- servers
     suspend fun loadServers() {
-        runCatching { app.api.getServers() }.onSuccess { list ->
+        runCatching { app.api.getServers() }.onFailure { checkRevoked() }.onSuccess { list ->
             servers = list
             app.cachedServers = list
             selectedServer = list.firstOrNull { it.id == storage.selectedServerId } ?: selectedServer ?: list.firstOrNull()

@@ -212,5 +212,14 @@
  "proto_ikev2_win_tag": "Built into Windows",
  "proto_ikev2_win_desc": "Built into Windows. Reconnects quickly when you switch networks.",
  "kill_switch_win_desc": "Block all internet traffic outside the VPN, also while it reconnects",
- "signin_done": "You are signed in. You can close this tab and go back to OpsVPN."
+ "signin_done": "You are signed in. You can close this tab and go back to OpsVPN.",
+ "devices_manage_desc": "See where your account is signed in and remove devices",
+ "this_device": "This device",
+ "remove_device": "Remove",
+ "remove_device_q": "Remove this device?",
+ "remove_device_desc": "%1$s is signed out of OpsVPN and its WireGuard key is deleted. To keep it out for good, also change your password.",
+ "last_active": "Last active %1$s",
+ "device_unknown": "Unknown device",
+ "no_other_devices": "No other devices are signed in.",
+ "err_device_removed": "This device was removed from your account. Please sign in again."
 }

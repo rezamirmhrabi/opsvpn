@@ -123,6 +123,7 @@ async function http(url, { method = 'GET', body, token, timeout = 15000 } = {}) 
         : res.status >= 500 ? new OpsError('err_server', [res.status])
           : new OpsError('err_server', [res.status], msg);
     err.status = res.status;
+    if (data?.code === 'device_removed') err.deviceRemoved = true;
     throw err;
   }
   return data;
@@ -141,24 +142,61 @@ async function saveSession(auth, provider) {
   return patchState({ username: user.username, ...(provider ? { provider } : {}), me: { ...(await getState()).me, maxDevices: user.maxDevices } });
 }
 
+// ------------------------------------------------------------- this device
+/** A random id for this browser profile, so the account's device list can tell it apart. */
+async function deviceId() {
+  const { opsvpnDeviceId: id } = await api.storage.local.get('opsvpnDeviceId');
+  if (typeof id === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(id)) return id;
+  const fresh = randomToken();
+  await api.storage.local.set({ opsvpnDeviceId: fresh });
+  return fresh;
+}
+const resetDeviceId = () => api.storage.local.remove('opsvpnDeviceId');
+
+function devicePlatform() {
+  if (IS_FIREFOX) return 'firefox';
+  return /\bEdg\//.test(navigator.userAgent) ? 'edge' : 'chrome';
+}
+function deviceName() {
+  const ua = navigator.userAgent;
+  const os = /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Mac OS X|Macintosh/.test(ua) ? 'macOS'
+    : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : '';
+  const browser = { firefox: 'Firefox', edge: 'Edge', chrome: 'Chrome' }[devicePlatform()];
+  return os ? `${browser} · ${os}` : browser;
+}
+const loginBody = async (username, password) => ({ username, password, deviceId: await deviceId(), deviceName: deviceName(), platform: devicePlatform() });
+
+/** Signed out because this browser was removed from the account on another device. */
+async function deviceWasRemoved() {
+  await resetDeviceId();
+  await signOut('err_device_removed');
+  return new OpsError('err_device_removed');
+}
+
 /** Calls the node API with the access token, refreshing it (or signing in again) once on 401. */
-async function authed(path) {
+async function authed(path, { method = 'GET' } = {}) {
   const secrets = await Vault.get();
   if (!secrets.vpnPassword) throw new OpsError('err_not_signed_in');
   try {
-    return await http(nodeApi(path), { token: secrets.accessToken });
+    return await http(nodeApi(path), { method, token: secrets.accessToken });
   } catch (e) {
     if (e.status !== 401) throw e;
+    if (e.deviceRemoved) throw await deviceWasRemoved();
   }
   const s = await getState();
   let auth = null;
   if (secrets.refreshToken) {
-    try { auth = await http(nodeApi('/auth/refresh'), { method: 'POST', body: { refreshToken: secrets.refreshToken } }); } catch { /* fall through */ }
+    try {
+      auth = await http(nodeApi('/auth/refresh'), { method: 'POST', body: { refreshToken: secrets.refreshToken } });
+    } catch (e) {
+      if (e.deviceRemoved) throw await deviceWasRemoved();
+    }
   }
   if (!auth) {
     try {
-      auth = await http(nodeApi('/auth/login'), { method: 'POST', body: { username: s.username, password: secrets.vpnPassword } });
+      auth = await http(nodeApi('/auth/login'), { method: 'POST', body: await loginBody(s.username, secrets.vpnPassword) });
     } catch (e) {
+      if (e.deviceRemoved) throw await deviceWasRemoved();
       if (e.status === 401) {
         await signOut('err_proxy_auth');
         throw new OpsError('err_proxy_auth');
@@ -167,7 +205,7 @@ async function authed(path) {
     }
   }
   await saveSession(auth);
-  return http(nodeApi(path), { token: auth.accessToken });
+  return http(nodeApi(path), { method, token: auth.accessToken });
 }
 
 async function refreshServers() {
@@ -404,7 +442,7 @@ async function notify(titleKey, bodyKey) {
 function updateBadge(s) {
   const on = s.connected;
   api.action.setBadgeText({ text: on ? (s.healthy ? 'ON' : '!') : '' });
-  if (on) api.action.setBadgeBackgroundColor({ color: s.healthy ? '#16A34A' : '#F59E0B' });
+  if (on) api.action.setBadgeBackgroundColor({ color: s.healthy ? '#0D9488' : '#F59E0B' });
 }
 
 // --------------------------------------------------------------- latency
@@ -449,7 +487,15 @@ function pickServer(s) {
 
 // ------------------------------------------------------------- actions
 async function signInWith(username, password, provider) {
-  const auth = await http(nodeApi('/auth/login'), { method: 'POST', body: { username, password } });
+  let auth;
+  try {
+    auth = await http(nodeApi('/auth/login'), { method: 'POST', body: await loginBody(username, password) });
+  } catch (e) {
+    if (!e.deviceRemoved) throw e;
+    // This browser was removed from the account earlier; signing in by hand starts it afresh.
+    await resetDeviceId();
+    auth = await http(nodeApi('/auth/login'), { method: 'POST', body: await loginBody(username, password) });
+  }
   await saveSession(auth, provider);
   try { await refreshServers(); } catch { /* keep the cached list */ }
   try { await refreshAccount(); } catch { /* shown later */ }
@@ -505,6 +551,25 @@ const actions = {
     password = String(password || '');
     if (!username || !password || username.length > 64 || password.length > 128) throw new OpsError('err_wrong_credentials');
     return signInWith(username, password, 'password');
+  },
+
+  async devices() {
+    const r = await authed('/devices');
+    const list = Array.isArray(r?.devices) ? r.devices : [];
+    const iso = (v) => (typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v)) ? v : '');
+    return list.slice(0, 100).filter((d) => d && typeof d.deviceId === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(d.deviceId)).map((d) => ({
+      deviceId: d.deviceId,
+      name: Validate.text(typeof d.name === 'string' ? d.name : '', 60),
+      platform: typeof d.platform === 'string' && /^[a-z]{1,12}$/.test(d.platform) ? d.platform : '',
+      lastSeen: iso(d.lastSeen),
+      current: d.current === true,
+    }));
+  },
+
+  async removeDevice({ deviceId: id }) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(id)) throw new OpsError('err_generic');
+    await authed(`/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    return actions.devices();
   },
 
   async signUp({ username, password }) {

@@ -91,6 +91,9 @@ public sealed class SecureStore
         return Read().DeviceId!;
     }
 
+    /// <summary>A removed device id stays blocked on the server, so the next sign-in uses a new one.</summary>
+    public void ResetDeviceId() => Update(s => s.DeviceId = null);
+
     /// <summary>The device's WireGuard key pair (Curve25519), created on first use.</summary>
     public (string PrivateKey, string PublicKey) WireGuardKeys()
     {

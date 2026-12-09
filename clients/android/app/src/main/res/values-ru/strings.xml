@@ -221,4 +221,13 @@
     <string name="proto_ikev2_win_desc">Встроен в Windows. Быстро переподключается при смене сети.</string>
     <string name="kill_switch_win_desc">Блокировать весь интернет-трафик вне VPN, в том числе при переподключении</string>
     <string name="signin_done">Вы вошли. Можно закрыть эту вкладку и вернуться в OpsVPN.</string>
+    <string name="devices_manage_desc">Где выполнен вход в аккаунт, и удаление устройств</string>
+    <string name="this_device">Это устройство</string>
+    <string name="remove_device">Удалить</string>
+    <string name="remove_device_q">Удалить это устройство?</string>
+    <string name="remove_device_desc">На %1$s будет выполнен выход из OpsVPN, ключ WireGuard удалён. Чтобы устройство не вошло снова, смените и пароль.</string>
+    <string name="last_active">Активность: %1$s</string>
+    <string name="device_unknown">Неизвестное устройство</string>
+    <string name="no_other_devices">Других устройств нет.</string>
+    <string name="err_device_removed">Это устройство удалено из аккаунта. Войдите снова.</string>
 </resources>

@@ -227,4 +227,13 @@
     <string name="proto_ikev2_win_desc">مدمج في Windows. يعيد الاتصال بسرعة عند تغيير الشبكة.</string>
     <string name="kill_switch_win_desc">حظر كل حركة الإنترنت خارج VPN، حتى أثناء إعادة الاتصال</string>
     <string name="signin_done">تم تسجيل دخولك. يمكنك إغلاق علامة التبويب هذه والعودة إلى OpsVPN.</string>
+    <string name="devices_manage_desc">اعرف الأجهزة المسجّل عليها حسابك وأزل الأجهزة</string>
+    <string name="this_device">هذا الجهاز</string>
+    <string name="remove_device">إزالة</string>
+    <string name="remove_device_q">إزالة هذا الجهاز؟</string>
+    <string name="remove_device_desc">سيُسجَّل خروج %1$s من OpsVPN ويُحذف مفتاح WireGuard الخاص به. لإبعاده نهائيًا، غيّر كلمة المرور أيضًا.</string>
+    <string name="last_active">آخر نشاط %1$s</string>
+    <string name="device_unknown">جهاز غير معروف</string>
+    <string name="no_other_devices">لا توجد أجهزة أخرى مسجّل دخولها.</string>
+    <string name="err_device_removed">أُزيل هذا الجهاز من حسابك. يرجى تسجيل الدخول مجددًا.</string>
 </resources>

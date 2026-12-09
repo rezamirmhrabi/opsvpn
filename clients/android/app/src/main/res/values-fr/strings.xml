@@ -215,4 +215,13 @@
     <string name="proto_ikev2_win_desc">Intégré à Windows. Se reconnecte rapidement quand vous changez de réseau.</string>
     <string name="kill_switch_win_desc">Bloquer tout trafic Internet hors du VPN, y compris pendant la reconnexion</string>
     <string name="signin_done">Vous êtes connecté. Vous pouvez fermer cet onglet et revenir à OpsVPN.</string>
+    <string name="devices_manage_desc">Voir où votre compte est connecté et retirer des appareils</string>
+    <string name="this_device">Cet appareil</string>
+    <string name="remove_device">Retirer</string>
+    <string name="remove_device_q">Retirer cet appareil ?</string>
+    <string name="remove_device_desc">%1$s est déconnecté d’OpsVPN et sa clé WireGuard est supprimée. Pour l’écarter définitivement, changez aussi votre mot de passe.</string>
+    <string name="last_active">Dernière activité %1$s</string>
+    <string name="device_unknown">Appareil inconnu</string>
+    <string name="no_other_devices">Aucun autre appareil n’est connecté.</string>
+    <string name="err_device_removed">Cet appareil a été retiré de votre compte. Reconnectez-vous.</string>
 </resources>

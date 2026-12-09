@@ -18,7 +18,8 @@ public static class Kit
             Location = "", Star = "", StarFill = "", Refresh = "", Search = "", Power = "",
             ChevronRight = "", ChevronLeft = "", Lock = "", Down = "", Up = "", Help = "",
             Mail = "", Info = "", Person = "", Delete = "", SignOut = "", Check = "",
-            Sort = "", Network = "", Palette = "", Language = "", Link = "", Vpn = "";
+            Sort = "", Network = "", Palette = "", Language = "", Link = "", Vpn = "",
+            Devices = "", Phone = "", Laptop = "";
     }
 
     public static T Res<T>(this T el, DependencyProperty prop, string key) where T : FrameworkElement

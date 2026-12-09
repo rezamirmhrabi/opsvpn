@@ -20,7 +20,7 @@ const OPSVPN = Object.freeze({
   LANGUAGES: [
     ['en', 'English'], ['fa', 'فارسی'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'],
     ['pt', 'Português'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['it', 'Italiano'], ['id', 'Bahasa Indonesia'],
-    ['hi', 'हिन्दी'], ['zh', '简体中文'], ['ko', '한국어'], ['ar', 'العربية'], ['ja', '日本語'], ['uk', 'Українська'],
+    ['hi', 'हिन्दी'], ['zh', '简体中文'], ['ko', '한국어'], ['ar', 'العربية'], ['ary', 'الدارجة'], ['ja', '日本語'], ['uk', 'Українська'],
   ],
-  RTL: ['fa', 'ar'],
+  RTL: ['fa', 'ar', 'ary'],
 });

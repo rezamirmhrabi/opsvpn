@@ -67,11 +67,19 @@ public sealed class OpsApiClient : IDisposable
             if (!res.IsSuccessStatusCode)
             {
                 var status = (int)res.StatusCode;
-                string? message = null;
-                try { message = (await res.Content.ReadFromJsonAsync<JsonElement>(Json, ct)).GetProperty("message").GetString(); } catch { /* no JSON body */ }
+                string? message = null, code = null;
+                try
+                {
+                    var err = await res.Content.ReadFromJsonAsync<JsonElement>(Json, ct);
+                    if (err.TryGetProperty("message", out var m)) message = m.GetString();
+                    if (err.TryGetProperty("code", out var c)) code = c.GetString();
+                }
+                catch { /* no JSON body */ }
                 if (message is { Length: > 200 }) message = message[..200];
+                if (code is not null && (code.Length > 40 || !code.All(ch => char.IsAsciiLetterLower(ch) || ch == '_'))) code = null;
                 throw status switch
                 {
+                    401 when code == "device_removed" => new OpsError("err_device_removed") { Status = status, Code = code },
                     401 => new OpsError("err_wrong_credentials") { Status = status, Detail = message },
                     429 => new OpsError("err_too_many") { Status = status, Detail = message },
                     _ => new OpsError("err_server", status) { Status = status, Detail = message },
@@ -100,6 +108,7 @@ public sealed class OpsApiClient : IDisposable
         {
             return await SendAsync<T>(method, Node(path), body, secrets.AccessToken, ct);
         }
+        catch (OpsError e) when (e.Code == "device_removed") { throw DeviceRemoved(); }
         catch (OpsError e) when (e.Status == 401) { }
 
         var token = await ReauthenticateAsync(secrets.AccessToken, ct);
@@ -117,14 +126,16 @@ public sealed class OpsApiClient : IDisposable
             if (!string.IsNullOrEmpty(s.RefreshToken))
             {
                 try { auth = await SendAsync<AuthResponse>(HttpMethod.Post, Node("auth/refresh"), new { refreshToken = s.RefreshToken }, null, ct); }
+                catch (OpsError e) when (e.Code == "device_removed") { throw DeviceRemoved(); }
                 catch (OpsError) { /* fall back to the VPN password */ }
             }
             if (auth is null)
             {
                 try
                 {
-                    auth = await SendAsync<AuthResponse>(HttpMethod.Post, Node("auth/login"), new { username = s.Username, password = s.VpnPassword }, null, ct);
+                    auth = await SendAsync<AuthResponse>(HttpMethod.Post, Node("auth/login"), LoginBody(s.Username ?? "", s.VpnPassword ?? ""), null, ct);
                 }
+                catch (OpsError e) when (e.Code == "device_removed") { throw DeviceRemoved(); }
                 catch (OpsError e) when (e.Status == 401)
                 {
                     _store.ClearAccount();
@@ -138,6 +149,24 @@ public sealed class OpsApiClient : IDisposable
         {
             _reauth.Release();
         }
+    }
+
+    private object LoginBody(string username, string password) =>
+        new { username, password, deviceId = _store.DeviceId(), deviceName = DeviceName(), platform = "windows" };
+
+    /// <summary>The computer's name as Windows shows it, e.g. "DESKTOP-4KQ7" or "Sara's laptop".</summary>
+    public static string DeviceName()
+    {
+        var name = new string(Environment.MachineName.Where(c => !char.IsControl(c) && c is not '<' and not '>').Take(60).ToArray()).Trim();
+        return name.Length > 0 ? name : "Windows PC";
+    }
+
+    /// <summary>This PC was removed from the account on another device: forget the session and the device id.</summary>
+    private OpsError DeviceRemoved()
+    {
+        _store.ClearAccount();
+        _store.ResetDeviceId();
+        return new OpsError("err_device_removed") { Status = 401, Code = "device_removed" };
     }
 
     private void SaveSession(AuthResponse auth, string? provider)
@@ -161,7 +190,17 @@ public sealed class OpsApiClient : IDisposable
     {
         username = username.Trim();
         if (username.Length is 0 or > 64 || password.Length is 0 or > 128) throw new OpsError("err_wrong_credentials");
-        var auth = await SendAsync<AuthResponse>(HttpMethod.Post, Node("auth/login"), new { username, password }, null, ct);
+        AuthResponse auth;
+        try
+        {
+            auth = await SendAsync<AuthResponse>(HttpMethod.Post, Node("auth/login"), LoginBody(username, password), null, ct);
+        }
+        catch (OpsError e) when (e.Code == "device_removed")
+        {
+            // Removed from the account earlier; the person signing in now starts this PC afresh.
+            _store.ResetDeviceId();
+            auth = await SendAsync<AuthResponse>(HttpMethod.Post, Node("auth/login"), LoginBody(username, password), null, ct);
+        }
         SaveSession(auth, provider);
         return auth;
     }
@@ -206,6 +245,29 @@ public sealed class OpsApiClient : IDisposable
         if (Validate.IsPassword(me.VpnPassword) && me.VpnPassword != _store.Read().VpnPassword)
             _store.Update(s => s.VpnPassword = me.VpnPassword);
         return me;
+    }
+
+    /// <summary>Where the account is signed in.</summary>
+    public async Task<List<AccountDevice>> DevicesAsync(CancellationToken ct = default)
+    {
+        var r = await AuthedAsync<DevicesResponse>(HttpMethod.Get, "devices", null, ct);
+        return (r.Devices ?? new())
+            .Where(d => d is not null && Validate.IsId(d.DeviceId))
+            .Take(100)
+            .Select(d => d! with
+            {
+                Name = d.Name is null ? null : new string(d.Name.Where(c => !char.IsControl(c)).Take(60).ToArray()),
+                Platform = d.Platform is { Length: <= 12 } p && p.All(char.IsAsciiLetterLower) ? p : null,
+            })
+            .OrderByDescending(d => d.Current).ThenByDescending(d => d.LastSeen)
+            .ToList();
+    }
+
+    /// <summary>Signs another device out of the account and deletes its WireGuard key.</summary>
+    public async Task RemoveDeviceAsync(string deviceId, CancellationToken ct = default)
+    {
+        if (!Validate.IsId(deviceId)) throw new ArgumentException(nameof(deviceId));
+        await AuthedAsync<JsonElement>(HttpMethod.Delete, "devices/" + Uri.EscapeDataString(deviceId), null, ct);
     }
 
     // ------------------------------------------------------------------ VPN
@@ -260,5 +322,5 @@ public sealed class OpsApiClient : IDisposable
 
 public static class AppInfo
 {
-    public static string Version => typeof(AppInfo).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "2.0.0";
+    public static string Version => typeof(AppInfo).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "2.1.0";
 }

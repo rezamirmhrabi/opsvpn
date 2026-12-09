@@ -159,7 +159,7 @@
       <h3 data-i18n="account"></h3>
       <section class="card toggles">
         <div class="row"><span><strong data-i18n="plan"></strong><small id="acc-plan" class="muted"></small></span></div>
-        <div class="row"><span><strong data-i18n="devices"></strong><small class="muted" data-i18n="devices_desc"></small></span><strong id="acc-devices"></strong></div>
+        <button class="row link" type="button" data-open="page-devices"><span><strong data-i18n="devices"></strong><small class="muted" data-i18n="devices_manage_desc"></small></span><span class="row-end"><strong id="acc-devices"></strong><svg class="chev flip" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <div class="row"><strong data-i18n="member_since"></strong><span id="acc-since" class="muted"></span></div>
         <a class="row link" target="_blank" rel="noopener noreferrer" data-href="WEBSITE_URL"><span><strong data-i18n="manage_account"></strong><small class="muted" data-i18n="manage_account_desc"></small></span><svg class="chev" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
         <button id="logout" class="row link" type="button"><strong data-i18n="log_out"></strong></button>
@@ -190,6 +190,17 @@
       <span class="title" data-i18n="language"></span><span class="icon-btn ghost"></span>
     </header>
     <ul id="lang-list" class="list"></ul>
+  </main>
+
+  <main id="page-devices" class="view page hidden">
+    <header class="top">
+      <button class="icon-btn" type="button" data-close data-i18n-title="back"><svg class="flip" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="title" data-i18n="devices"></span><span class="icon-btn ghost"></span>
+    </header>
+    <p class="muted small" data-i18n="devices_manage_desc"></p>
+    <p id="devices-error" class="error hidden"></p>
+    <ul id="device-list" class="list devices"></ul>
+    <p id="devices-empty" class="muted small center hidden" data-i18n="no_other_devices"></p>
   </main>
 
   <main id="page-bypass" class="view page hidden">
