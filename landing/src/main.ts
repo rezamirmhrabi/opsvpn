@@ -49,7 +49,7 @@ const logo = (size = 'text-[22px]') =>
   `<a href="#top" class="flex items-center gap-2.5" dir="ltr" aria-label="OpsVPN">${logoMark()}<span class="font-bold tracking-[-0.04em] ${size}"><span class="text-text">ops</span><span class="text-blush-500">vpn</span></span></a>`;
 
 const flagImg = (cc: string, cls = 'h-8 w-8') =>
-  `<img src="/flags/${cc.toLowerCase()}.png" alt="" class="${cls} rounded-full object-cover ring-1 ring-white/10" loading="lazy" onerror="this.style.visibility='hidden'" />`;
+  `<img src="/flags/${cc.toLowerCase()}.png" alt="" class="${cls} rounded-full object-cover ring-1 ring-white/10" loading="lazy" />`;
 function countryName(cc: string) {
   try {
     return new Intl.DisplayNames([lang === 'fa' ? 'fa' : 'en'], { type: 'region' }).of(cc) || cc;
