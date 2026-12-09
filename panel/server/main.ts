@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AuditLog, NodeConfig, Store } from './store.js';
 import { registerAppAuth } from './appauth.js';
+import { registerSite } from './site.js';
 import {
   FailureLimiter,
   Session,
@@ -532,6 +533,9 @@ app.get<{ Querystring: { limit?: string } }>('/api/audit', async (req) =>
 
 // --------------------------------------------- app sign-up (public API)
 registerAppAuth(app, { store, agent, audit: auditLog, error: (status, message) => new ApiError(status, message) });
+
+// ------------------------------------------ website plans and links
+registerSite(app, { store, audit: auditLog, error: (status, message) => new ApiError(status, message) });
 
 // ------------------------------------------------------------- static UI
 if (fs.existsSync(WEB_DIR)) {

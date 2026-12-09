@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   CalendarPlus,
@@ -385,18 +385,24 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ username: string; password: string; results: { name: string; ok: boolean; error?: string }[]; expiresAt: string | null } | null>(null);
 
+  // The users list reloads after a create (and every 30 s), which hands us a new
+  // `nodes` array. Reset the form only when the dialog opens, not on every reload,
+  // or the "User created" screen with the credentials would vanish at once.
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
   useEffect(() => {
-    if (open) {
-      setUsername(randomUsername());
-      setPassword(randomPassword(12));
-      setDays(30);
-      setCustom('');
-      setMaxDevices(2);
-      setNote('');
-      setNodeIds(nodes.filter((n) => n.ok !== false).map((n) => n.id));
-      setResult(null);
-    }
-  }, [open, nodes]);
+    if (!open) return;
+    const all = nodesRef.current;
+    const online = all.filter((n) => n.ok !== false);
+    setUsername(randomUsername());
+    setPassword(randomPassword(12));
+    setDays(30);
+    setCustom('');
+    setMaxDevices(2);
+    setNote('');
+    setNodeIds((online.length ? online : all).map((n) => n.id));
+    setResult(null);
+  }, [open]);
 
   const submit = async () => {
     setLoading(true);
@@ -546,6 +552,10 @@ function CreateUserModal({ open, onClose, nodes, onCreated }: { open: boolean; o
           <Textarea rows={2} placeholder="e.g. customer name or contact" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
 
+        {!nodeIds.length && <p className="text-[13px] text-red-600">Select at least one server.</p>}
+        {nodes.length === 1 && nodes[0].ok === false && (
+          <p className="text-[13px] text-amber-700">The server “{nodes[0].name}” did not answer just now; creating the user may fail.</p>
+        )}
         {nodes.length > 1 && (
           <div>
             <p className="mb-1.5 text-[13px] font-medium text-ink/80">Servers</p>

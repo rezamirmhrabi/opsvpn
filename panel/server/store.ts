@@ -46,11 +46,51 @@ export const DEFAULT_SIGNUP: SignupSettings = {
   publicUrl: '',
 };
 
+/** A plan shown on the website's pricing section. */
+export interface Plan {
+  id: string;
+  name: string; // "Monthly", "Family" …
+  days: number; // length of the plan: 30, 90, 365 …
+  devices: number;
+  price: number;
+  oldPrice: number | null; // shown struck through when higher than price
+  currency: string; // "$", "€", "USDT", "Toman" …
+  currencyAfter: boolean; // "15 USDT" instead of "$15"
+  badge: string; // "Most popular", "Best value" … empty = none
+  featured: boolean; // highlighted card
+  features: string[]; // extra lines under the price
+  buyUrl: string; // empty = the site's main "buy" link
+  active: boolean; // hidden from the website when false
+}
+
+/** Links and contact details shown on the website. */
+export interface SiteSettings {
+  buyUrl: string;
+  telegram: string;
+  email: string;
+  downloads: { android: string; ios: string; windows: string; macos: string; chrome: string; firefox: string };
+}
+
+export const DEFAULT_SITE: SiteSettings = {
+  buyUrl: 'https://t.me/opsvpn',
+  telegram: 'https://t.me/opsvpn',
+  email: 'support@opsvpn.live',
+  downloads: { android: '', ios: '', windows: '', macos: '', chrome: '', firefox: '' },
+};
+
+export const DEFAULT_PLANS: Plan[] = [
+  { id: 'm1', name: 'Monthly', days: 30, devices: 2, price: 3.99, oldPrice: null, currency: '$', currencyAfter: false, badge: '', featured: false, features: [], buyUrl: '', active: true },
+  { id: 'm3', name: 'Quarterly', days: 90, devices: 3, price: 9.99, oldPrice: 11.97, currency: '$', currencyAfter: false, badge: 'Most popular', featured: true, features: [], buyUrl: '', active: true },
+  { id: 'm12', name: 'Yearly', days: 365, devices: 5, price: 29.99, oldPrice: 47.88, currency: '$', currencyAfter: false, badge: 'Best value', featured: false, features: [], buyUrl: '', active: true },
+];
+
 interface Data {
   admins: Admin[];
   nodes: NodeConfig[];
   accounts: AppAccount[];
   signup: SignupSettings;
+  plans: Plan[];
+  site: SiteSettings;
 }
 
 /** Small JSON file store (atomic writes, 0600). The panel holds little data. */
@@ -65,6 +105,9 @@ export class Store {
       ? { admins: [], nodes: [], accounts: [], ...JSON.parse(fs.readFileSync(this.file, 'utf8')) }
       : { admins: [], nodes: [], accounts: [], signup: { ...DEFAULT_SIGNUP } };
     this.data.signup = { ...DEFAULT_SIGNUP, ...(this.data.signup || {}) };
+    if (!Array.isArray(this.data.plans)) this.data.plans = DEFAULT_PLANS.map((p) => ({ ...p, features: [...p.features] }));
+    const site: Partial<SiteSettings> = this.data.site || {};
+    this.data.site = { ...DEFAULT_SITE, ...site, downloads: { ...DEFAULT_SITE.downloads, ...(site.downloads || {}) } };
   }
 
   private save() {
@@ -119,6 +162,22 @@ export class Store {
     this.data.signup = { ...this.data.signup, ...patch };
     this.save();
     return this.data.signup;
+  }
+
+  get plans(): readonly Plan[] {
+    return this.data.plans;
+  }
+  setPlans(plans: Plan[]) {
+    this.data.plans = plans;
+    this.save();
+  }
+
+  get site(): Readonly<SiteSettings> {
+    return this.data.site;
+  }
+  setSite(site: SiteSettings) {
+    this.data.site = site;
+    this.save();
   }
 
   get accounts(): readonly AppAccount[] {

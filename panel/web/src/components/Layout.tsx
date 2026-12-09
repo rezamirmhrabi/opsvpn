@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Activity,
+  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -20,6 +21,7 @@ const NAV = [
   { to: '/sessions', label: 'Live sessions', icon: Activity },
   { to: '/devices', label: 'Devices', icon: Smartphone },
   { to: '/servers', label: 'Servers', icon: Server },
+  { to: '/website', label: 'Website & plans', icon: Globe },
   { to: '/audit', label: 'Activity log', icon: ScrollText },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];

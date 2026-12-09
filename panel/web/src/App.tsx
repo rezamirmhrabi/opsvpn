@@ -11,6 +11,7 @@ import DevicesPage from './pages/Devices';
 import ServersPage from './pages/Servers';
 import AuditPage from './pages/Audit';
 import SettingsPage from './pages/Settings';
+import WebsitePage from './pages/Website';
 
 export interface Me {
   username: string;
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="/sessions" element={<SessionsPage />} />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/servers" element={<ServersPage />} />
+        <Route path="/website" element={<WebsitePage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/settings" element={<SettingsPage me={me} onChange={load} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
