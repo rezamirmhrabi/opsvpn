@@ -34,6 +34,12 @@ Notes:
 
 `opsvpn-enable-api.sh` also prints a **panel URL and token** at the end (kept across re-runs; rotate with `ROTATE_PANEL_TOKEN=1`). To accept panel requests only from the panel server, set `PANEL_ALLOWED_IPS=<panel IP>` when running it.
 
+To update the agent later on a node (keeps its settings and token, rolls back automatically if the new version does not start):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rezamirmhrabi/opsvpn/main/server/opsvpn-node-update.sh | bash
+```
+
 ### 2. Admin panel (separate server, e.g. `opsvpn.live`)
 Point the domain's DNS at the panel server, then on that server:
 ```bash

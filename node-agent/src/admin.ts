@@ -17,7 +17,7 @@ import type { Pool } from 'pg';
 
 const execFileAsync = promisify(execFile);
 
-export const AGENT_VERSION = '2.0.0';
+export const AGENT_VERSION = '2.1.0';
 
 type Logger = {
   info: (obj: unknown, msg?: string) => void;
