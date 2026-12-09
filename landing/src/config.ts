@@ -1,39 +1,24 @@
 /**
- * Everything you are likely to change lives here: links, prices, locations.
- * Edit, then rebuild (`npm run build`) or simply re-run landing/install.sh.
+ * Fallback content for the landing page.
+ *
+ * Plans, prices, links and the server list are managed in the admin panel
+ * (Website & plans, Servers) and read at runtime from /api/app/v1/site.
+ * The values below are only used when the panel cannot be reached (for example
+ * when the landing page runs on a server without the panel).
  */
-export const config = {
-  /** Where the "Login / buy" buttons go (your sales bot, shop or panel). */
-  ctaUrl: 'https://t.me/opsvpn',
-  supportTelegram: 'https://t.me/opsvpn',
-  supportEmail: 'support@opsvpn.live',
+import type { SiteData } from './site';
 
-  /** Download links — leave '' to show "coming soon". */
-  downloads: {
-    android: '',
-    ios: '',
-    windows: '',
-    macos: '',
-    firefox: '',
-  },
-
-  /** Server locations shown on the page and drawn on the 3D globe. */
-  locations: [
-    { cc: 'DE', name: 'Germany · Frankfurt', lat: 50.11, lon: 8.68 },
-    { cc: 'NL', name: 'Netherlands · Amsterdam', lat: 52.37, lon: 4.9 },
-    { cc: 'FI', name: 'Finland · Helsinki', lat: 60.17, lon: 24.94 },
-    { cc: 'TR', name: 'Türkiye · Istanbul', lat: 41.01, lon: 28.98 },
-    { cc: 'AE', name: 'UAE · Dubai', lat: 25.2, lon: 55.27 },
-    { cc: 'US', name: 'USA · New York', lat: 40.71, lon: -74.0 },
-  ],
-
-  /**
-   * Plans. Prices are placeholders — set your own (or set `plans: []` to hide
-   * the pricing section).
-   */
+export const fallback: SiteData = {
   plans: [
-    { id: 'm1', months: 1, devices: 2, price: '$3.99', featured: false },
-    { id: 'm3', months: 3, devices: 3, price: '$9.99', featured: true },
-    { id: 'm12', months: 12, devices: 5, price: '$29.99', featured: false },
+    { id: 'm1', name: 'Monthly', days: 30, devices: 2, price: 3.99, oldPrice: null, currency: '$', currencyAfter: false, badge: '', featured: false, features: [], buyUrl: 'https://t.me/opsvpn' },
+    { id: 'm3', name: 'Quarterly', days: 90, devices: 3, price: 9.99, oldPrice: 11.97, currency: '$', currencyAfter: false, badge: 'Most popular', featured: true, features: [], buyUrl: 'https://t.me/opsvpn' },
+    { id: 'm12', name: 'Yearly', days: 365, devices: 5, price: 29.99, oldPrice: 47.88, currency: '$', currencyAfter: false, badge: 'Best value', featured: false, features: [], buyUrl: 'https://t.me/opsvpn' },
   ],
+  links: {
+    buyUrl: 'https://t.me/opsvpn',
+    telegram: 'https://t.me/opsvpn',
+    email: 'support@opsvpn.live',
+    downloads: { android: '', ios: '', windows: '', macos: '', chrome: '', firefox: '' },
+  },
+  locations: [{ countryCode: 'DE', city: 'Frankfurt' }],
 };
