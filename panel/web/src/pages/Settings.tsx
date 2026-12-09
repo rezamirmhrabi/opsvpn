@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { KeyRound, ShieldCheck, ShieldOff, Smartphone, Trash2, UserCog, UserPlus } from 'lucide-react';
+import { KeyRound, Mail, Send, ShieldCheck, ShieldOff, Smartphone, Trash2, UserCog, UserPlus } from 'lucide-react';
 import { del, get, post, put } from '../lib/api';
 import { date } from '../lib/format';
-import { Avatar, Badge, Button, Card, CardHeader, CopyButton, Field, Input, Modal, Textarea, Toggle, useAsync, useUi } from '../components/ui';
+import { Avatar, Badge, Button, Card, CardHeader, CopyButton, Field, Input, Modal, Select, Textarea, Toggle, useAsync, useUi } from '../components/ui';
 import { PageHeader } from '../components/Layout';
 import type { Me } from '../App';
 
 export default function SettingsPage({ me, onChange }: { me: Me; onChange: () => void }) {
   return (
     <div className="space-y-5 animate-fade-in">
-      <PageHeader title="Settings" subtitle="App sign-up, account security and panel admins" />
+      <PageHeader title="Settings" subtitle="Sign-up, email, account security and panel admins" />
       <div className="grid gap-5 xl:grid-cols-2">
         <PasswordCard />
         <TotpCard me={me} onChange={onChange} />
       </div>
       <SignupCard />
+      <EmailCard />
       <AdminsCard me={me} />
     </div>
   );
@@ -330,6 +331,122 @@ function SignupCard() {
           </div>
           <div className="flex justify-end">
             <Button loading={saving} onClick={save}>Save sign-up settings</Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ email (SMTP)
+interface EmailSettings {
+  host: string;
+  port: number;
+  security: 'ssl' | 'starttls' | 'none';
+  user: string;
+  hasPassword: boolean;
+  fromEmail: string;
+  fromName: string;
+  requireVerification: boolean;
+  ready: boolean;
+}
+
+const SMTP_PRESETS: { name: string; host: string; port: number; security: EmailSettings['security']; hint: string }[] = [
+  { name: 'Gmail', host: 'smtp.gmail.com', port: 465, security: 'ssl', hint: 'Use an App password (Google Account → Security → 2-Step Verification → App passwords).' },
+  { name: 'Zoho', host: 'smtp.zoho.com', port: 465, security: 'ssl', hint: 'Use your Zoho address and password (or an app-specific password).' },
+  { name: 'Brevo', host: 'smtp-relay.brevo.com', port: 587, security: 'starttls', hint: 'User and key are under Brevo → SMTP & API.' },
+  { name: 'Outlook', host: 'smtp.office365.com', port: 587, security: 'starttls', hint: 'Your Microsoft address and password.' },
+];
+
+function EmailCard() {
+  const { toast } = useUi();
+  const { data, reload } = useAsync(() => get<EmailSettings>('/email-settings'), []);
+  const [form, setForm] = useState<(Omit<EmailSettings, 'hasPassword' | 'ready' | 'port'> & { port: string; pass: string }) | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [testTo, setTestTo] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [hint, setHint] = useState('');
+  useEffect(() => {
+    if (data && !form) {
+      const { hasPassword: _h, ready: _r, ...rest } = data;
+      setForm({ ...rest, port: String(data.port), pass: '' });
+    }
+  }, [data, form]);
+
+  const save = async () => {
+    if (!form) return;
+    setSaving(true);
+    try {
+      await put('/email-settings', { ...form, port: Number(form.port) });
+      toast('success', 'Email settings saved');
+      setForm(null);
+      await reload(true);
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Error');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const test = async () => {
+    setTesting(true);
+    try {
+      await post('/email-settings/test', { to: testTo });
+      toast('success', `Test email sent to ${testTo}`);
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Error');
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<Mail className="h-5 w-5" />}
+        title="Email (SMTP)"
+        subtitle="Sends the verification code on website sign-up and the “forgot password” code"
+        action={data?.ready ? <Badge tone="green" dot>On</Badge> : <Badge tone="gray" dot>Not set up</Badge>}
+      />
+      {form && data && (
+        <div className="space-y-4 px-5 pb-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted">Quick fill:</span>
+            {SMTP_PRESETS.map((p) => (
+              <button key={p.name} className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium hover:border-plum-300 hover:text-plum-700" onClick={() => { setForm({ ...form, host: p.host, port: String(p.port), security: p.security }); setHint(p.hint); }}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+          {hint && <p className="rounded-xl bg-plum-50 px-4 py-2.5 text-xs text-plum-800">{hint}</p>}
+          <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+            <Field label="SMTP server"><Input className="ltr" placeholder="smtp.gmail.com" value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} /></Field>
+            <Field label="Port"><Input className="ltr" type="number" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} /></Field>
+            <Field label="Security">
+              <Select value={form.security} onChange={(e) => setForm({ ...form, security: e.target.value as EmailSettings['security'] })}>
+                <option value="ssl">SSL / TLS (465)</option>
+                <option value="starttls">STARTTLS (587)</option>
+                <option value="none">None</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Username"><Input className="ltr" autoComplete="off" placeholder="you@gmail.com" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} /></Field>
+            <Field label="Password" hint={data.hasPassword ? 'Saved. Leave empty to keep it (changing the host or username clears it).' : undefined}>
+              <Input className="ltr" type="password" autoComplete="new-password" placeholder={data.hasPassword ? '••••••••' : ''} value={form.pass} onChange={(e) => setForm({ ...form, pass: e.target.value })} />
+            </Field>
+            <Field label="From address" hint="Usually the same as the username"><Input className="ltr" placeholder="no-reply@opsvpn.live" value={form.fromEmail} onChange={(e) => setForm({ ...form, fromEmail: e.target.value })} /></Field>
+            <Field label="From name"><Input value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })} /></Field>
+          </div>
+          <div className="rounded-xl bg-canvas px-4 py-3">
+            <Toggle checked={form.requireVerification} onChange={(v) => setForm({ ...form, requireVerification: v })} label="Website sign-up must confirm the email with a code" />
+            <p className="mt-1 text-xs text-muted">Without SMTP, sign-up still asks for an email but cannot confirm it, and “forgot password” is off.</p>
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex items-end gap-2">
+              <Field label="Send a test to"><Input className="ltr !w-60" placeholder="you@example.com" value={testTo} onChange={(e) => setTestTo(e.target.value)} /></Field>
+              <Button variant="secondary" icon={<Send className="h-4 w-4" />} loading={testing} disabled={!data.ready || !testTo} onClick={test}>Test</Button>
+            </div>
+            <Button loading={saving} onClick={save}>Save email settings</Button>
           </div>
         </div>
       )}

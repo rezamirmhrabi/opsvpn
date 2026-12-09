@@ -25,8 +25,34 @@ export interface AppAccount {
   provider: 'password' | 'google' | 'apple';
   subject: string | null; // provider user id ("sub"), null for password accounts
   email: string | null;
+  /** true once the address was confirmed with a code (website sign-up), or came from Google / Apple. */
+  emailVerified?: boolean;
   createdAt: string;
 }
+
+/** Outgoing mail (verification and password-reset codes). */
+export interface EmailSettings {
+  host: string;
+  port: number;
+  security: 'ssl' | 'starttls' | 'none';
+  user: string;
+  pass: string;
+  fromEmail: string;
+  fromName: string;
+  /** Website sign-up needs the emailed code (only when SMTP is set up). */
+  requireVerification: boolean;
+}
+
+export const DEFAULT_EMAIL: EmailSettings = {
+  host: '',
+  port: 587,
+  security: 'starttls',
+  user: '',
+  pass: '',
+  fromEmail: '',
+  fromName: 'OpsVPN',
+  requireVerification: true,
+};
 
 export interface SignupSettings {
   enabled: boolean;
@@ -106,6 +132,7 @@ interface Data {
   /** HMAC key for customer-portal sign-in cookies (created on first start). */
   portalKey?: string;
   files?: Partial<Record<Platform, AppFile>>;
+  email?: EmailSettings;
 }
 
 /** Small JSON file store (atomic writes, 0600). The panel holds little data. */
@@ -227,6 +254,24 @@ export class Store {
   }
   findAccount(username: string) {
     return this.data.accounts.find((a) => a.username === username);
+  }
+  findAccountByEmail(email: string) {
+    const e = email.trim().toLowerCase();
+    return e ? this.data.accounts.find((a) => a.email?.toLowerCase() === e) : undefined;
+  }
+  updateAccount(username: string, patch: Partial<AppAccount>) {
+    const a = this.data.accounts.find((x) => x.username === username);
+    if (!a) return;
+    Object.assign(a, patch);
+    this.save();
+  }
+
+  get email(): Readonly<EmailSettings> {
+    return { ...DEFAULT_EMAIL, ...(this.data.email || {}) };
+  }
+  setEmail(settings: EmailSettings) {
+    this.data.email = settings;
+    this.save();
   }
   addAccount(account: AppAccount) {
     this.data.accounts.push(account);
