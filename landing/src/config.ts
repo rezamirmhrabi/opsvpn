@@ -21,4 +21,5 @@ export const fallback: SiteData = {
     downloads: { android: '', ios: '', windows: '', macos: '', chrome: '', firefox: '' },
   },
   locations: [{ countryCode: 'DE', city: 'Frankfurt' }],
+  files: {},
 };

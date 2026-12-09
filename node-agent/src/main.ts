@@ -575,6 +575,12 @@ const admin = createAdmin({
   clientIp,
   ipLimiter,
   HttpError,
+  listUserDevices: (username) => listDevicesOf(username, null),
+  revokeUserDevice: async (username, deviceId) => {
+    const invalid = validateIdentity(username, deviceId);
+    if (invalid) throw new HttpError(400, invalid);
+    await removeDevice(username, deviceId);
+  },
 });
 
 app.addHook('onRequest', async (req, reply) => {

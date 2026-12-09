@@ -7,6 +7,7 @@
  *   PUT  /api/site/settings      admin: links and download URLs
  */
 import crypto from 'node:crypto';
+import { publicFiles } from './downloads.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Plan, SiteSettings, Store } from './store.js';
 
@@ -83,6 +84,7 @@ export function registerSite(app: FastifyInstance, { store, audit, error }: Deps
       .filter((p) => p.active)
       .map(({ active: _a, ...p }) => ({ ...p, buyUrl: p.buyUrl || store.site.buyUrl })),
     links: store.site,
+    files: publicFiles(store),
     // Only the servers really added under Servers: the site never lists a location that does not exist.
     locations: store.nodes.map((n) => ({ countryCode: n.countryCode, city: n.city })),
   });

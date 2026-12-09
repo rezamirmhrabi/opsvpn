@@ -48,6 +48,10 @@ export interface AdminDeps {
   clientIp(req: http.IncomingMessage): string;
   ipLimiter: { isBlocked(key: string): boolean; fail(key: string): void };
   HttpError: new (status: number, message: string) => Error;
+  /** A user's app devices with their names (the same list the apps see). */
+  listUserDevices(username: string): Promise<unknown[]>;
+  /** Signs a device out for good (it must sign in again as a new device). */
+  revokeUserDevice(username: string, deviceId: string): Promise<void>;
 }
 
 const USERNAME_RE = /^[A-Za-z0-9._@-]{2,64}$/;
@@ -941,6 +945,15 @@ export function createAdmin(deps: AdminDeps) {
       if (m === 'GET') return send(await userDetail(seg[1])), true;
       if (m === 'PATCH') return send(await updateUser(seg[1], await deps.readJsonBody<UserInput>(req))), true;
       if (m === 'DELETE') return send(await deleteUser(seg[1])), true;
+    }
+    if (m === 'GET' && seg[0] === 'users' && seg[1] && seg[2] === 'devices' && seg.length === 3) {
+      if (!USERNAME_RE.test(seg[1])) throw bad('Invalid username');
+      return send(await deps.listUserDevices(seg[1])), true;
+    }
+    if (m === 'DELETE' && seg[0] === 'users' && seg[1] && seg[2] === 'devices' && seg[3] && seg.length === 4) {
+      if (!USERNAME_RE.test(seg[1]) || seg[3].length > 128 || /[\x00-\x1f]/.test(seg[3])) throw bad('Invalid device');
+      await deps.revokeUserDevice(seg[1], seg[3]);
+      return send({ removed: true }), true;
     }
     if (m === 'POST' && seg[0] === 'users' && seg[1] && seg[2] === 'kick' && seg.length === 3) {
       return send(await kickUser(seg[1])), true;
