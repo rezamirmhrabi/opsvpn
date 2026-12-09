@@ -71,6 +71,18 @@ export interface SiteSettings {
   downloads: { android: string; ios: string; windows: string; macos: string; chrome: string; firefox: string };
 }
 
+export type Platform = keyof SiteSettings['downloads'];
+export const PLATFORMS: Platform[] = ['android', 'ios', 'windows', 'macos', 'chrome', 'firefox'];
+
+/** An app file uploaded in the panel, served from DATA_DIR/downloads/<platform>/. */
+export interface AppFile {
+  name: string; // original file name, e.g. OpsVPN-1.4.0.apk
+  size: number;
+  sha256: string;
+  version: string;
+  uploadedAt: string;
+}
+
 export const DEFAULT_SITE: SiteSettings = {
   buyUrl: 'https://t.me/opsvpn',
   telegram: 'https://t.me/opsvpn',
@@ -91,6 +103,9 @@ interface Data {
   signup: SignupSettings;
   plans: Plan[];
   site: SiteSettings;
+  /** HMAC key for customer-portal sign-in cookies (created on first start). */
+  portalKey?: string;
+  files?: Partial<Record<Platform, AppFile>>;
 }
 
 /** Small JSON file store (atomic writes, 0600). The panel holds little data. */
@@ -108,6 +123,25 @@ export class Store {
     if (!Array.isArray(this.data.plans)) this.data.plans = DEFAULT_PLANS.map((p) => ({ ...p, features: [...p.features] }));
     const site: Partial<SiteSettings> = this.data.site || {};
     this.data.site = { ...DEFAULT_SITE, ...site, downloads: { ...DEFAULT_SITE.downloads, ...(site.downloads || {}) } };
+    if (!this.data.portalKey) {
+      this.data.portalKey = crypto.randomBytes(32).toString('base64url');
+      if (fs.existsSync(this.file)) this.save();
+    }
+  }
+
+  get files(): Readonly<Partial<Record<Platform, AppFile>>> {
+    return this.data.files || {};
+  }
+  setFile(platform: Platform, file: AppFile | null) {
+    const files = { ...(this.data.files || {}) };
+    if (file) files[platform] = file;
+    else delete files[platform];
+    this.data.files = files;
+    this.save();
+  }
+
+  get portalKey(): string {
+    return this.data.portalKey!;
   }
 
   private save() {

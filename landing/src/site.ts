@@ -16,6 +16,16 @@ export interface Plan {
   buyUrl: string;
 }
 
+export const PLATFORMS = ['android', 'ios', 'windows', 'macos', 'chrome', 'firefox'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+/** An app file uploaded in the panel, served from this site under /api/app/v1/download/. */
+export interface AppFile {
+  url: string;
+  size: number;
+  version: string;
+}
+
 export interface Links {
   buyUrl: string;
   telegram: string;
@@ -32,6 +42,15 @@ export interface SiteData {
   plans: Plan[];
   links: Links;
   locations: Location[];
+  files: Partial<Record<Platform, AppFile>>;
+}
+
+/** Where a platform's download button goes: the uploaded file first, else the store link. */
+export function downloadFor(site: SiteData, p: Platform): { href: string; direct: boolean; size: number; version: string } | null {
+  const f = site.files[p];
+  if (f) return { href: f.url, direct: true, size: f.size, version: f.version };
+  const href = site.links.downloads[p];
+  return href ? { href, direct: false, size: 0, version: '' } : null;
 }
 
 const str = (v: unknown, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -83,7 +102,14 @@ function clean(raw: unknown): SiteData | null {
     seen.add(cc + city);
     locations.push({ countryCode: cc, city });
   }
-  return { plans, links, locations: locations.length ? locations : fallback.locations };
+  const files: SiteData['files'] = {};
+  const rf = (r.files || {}) as Record<string, Record<string, unknown>>;
+  for (const p of PLATFORMS) {
+    const f = rf[p];
+    const u = str(f?.url, 80);
+    if (f && u === `/api/app/v1/download/${p}`) files[p] = { url: u, size: num(f.size), version: str(f.version, 32) };
+  }
+  return { plans, links, locations: locations.length ? locations : fallback.locations, files };
 }
 
 export async function loadSite(): Promise<{ data: SiteData; live: boolean }> {

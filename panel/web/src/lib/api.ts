@@ -3,6 +3,30 @@ export function setCsrf(token: string) {
   csrf = token;
 }
 
+/** Sends a file as the raw request body, reporting progress (0–1). */
+export function upload<T = unknown>(path: string, file: Blob, onProgress: (p: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', `/api${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.setRequestHeader('X-CSRF-Token', csrf);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onerror = () => reject(new ApiError(0, 'The upload failed. Check your connection.'));
+    xhr.onload = () => {
+      let data: Record<string, unknown> = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        data = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
+      else reject(new ApiError(xhr.status, (data.message as string) || `Error (${xhr.status})`, data));
+    };
+    xhr.send(file);
+  });
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,

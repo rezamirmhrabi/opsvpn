@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Download, ExternalLink, Globe, Link2, Plus, Save, Star, Tag, Trash2, Undo2 } from 'lucide-react';
-import { get, put } from '../lib/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Copy, Download, ExternalLink, FileUp, Globe, Link2, Package, Plus, Save, Star, Tag, Trash2, Undo2 } from 'lucide-react';
+import { bytes, ago } from '../lib/format';
+import { del, get, put, upload } from '../lib/api';
 import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, PageLoader, Select, Textarea, Toggle, cx, useAsync, useUi } from '../components/ui';
 
 export interface Plan {
@@ -144,6 +145,7 @@ export default function WebsitePage() {
       {data && (
         <>
           <PlansCard initial={data.plans} buyUrl={data.settings.buyUrl} onSaved={() => void reload(true)} />
+          <FilesCard />
           <LinksCard initial={data.settings} onSaved={() => void reload(true)} />
         </>
       )}
@@ -389,7 +391,7 @@ function LinksCard({ initial, onSaved }: { initial: SiteSettings; onSaved: () =>
       <CardHeader
         icon={<Globe className="h-5 w-5" />}
         title="Links"
-        subtitle="Where the website's buttons go. Empty download links show “Coming soon”."
+        subtitle="Where the website's buttons go. An uploaded app file wins over its link; with neither, the site shows “Coming soon”."
         action={<Button loading={saving} icon={<Save className="h-4 w-4" />} onClick={save} disabled={!dirty}>Save links</Button>}
       />
       <div className="space-y-5 px-5 pb-5">
@@ -418,6 +420,117 @@ function LinksCard({ initial, onSaved }: { initial: SiteSettings; onSaved: () =>
           </div>
         </div>
         <p className="flex items-center gap-2 text-xs text-muted"><Link2 className="h-3.5 w-3.5" /> The landing page reads these from <span className="ltr font-mono">/api/app/v1/site</span>.</p>
+      </div>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ app files
+type PlatformKey = keyof SiteSettings['downloads'];
+interface AppFile {
+  name: string;
+  size: number;
+  sha256: string;
+  version: string;
+  uploadedAt: string;
+}
+const FILE_ROWS: [PlatformKey, string, string][] = [
+  ['android', 'Android', '.apk'],
+  ['windows', 'Windows', '.exe,.msi,.msix,.zip'],
+  ['macos', 'macOS', '.dmg,.pkg,.zip'],
+  ['firefox', 'Firefox', '.xpi,.zip'],
+  ['chrome', 'Chrome / Edge', '.zip,.crx'],
+  ['ios', 'iPhone / iPad', '.ipa'],
+];
+
+function FilesCard() {
+  const { toast, confirm } = useUi();
+  const { data, reload } = useAsync(() => get<{ files: Partial<Record<PlatformKey, AppFile>> }>('/site/files'), []);
+  const files = data?.files || {};
+  const [busy, setBusy] = useState<PlatformKey | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [versions, setVersions] = useState<Partial<Record<PlatformKey, string>>>({});
+  const inputs = useRef<Partial<Record<PlatformKey, HTMLInputElement | null>>>({});
+
+  const send = async (k: PlatformKey, file: File) => {
+    setBusy(k);
+    setProgress(0);
+    try {
+      const q = new URLSearchParams({ name: file.name, version: versions[k] || '' });
+      await upload(`/site/files/${k}?${q}`, file, setProgress);
+      toast('success', `${file.name} is live on the website`);
+      setVersions((v) => ({ ...v, [k]: '' }));
+      await reload(true);
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Upload failed');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const remove = async (k: PlatformKey, f: AppFile) => {
+    if (!(await confirm({ title: 'Remove file', text: <>“{f.name}” will no longer be downloadable from the website.</>, confirm: 'Remove', danger: true }))) return;
+    try {
+      await del(`/site/files/${k}`);
+      await reload(true);
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Error');
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader icon={<Package className="h-5 w-5" />} title="App files" subtitle="Upload the apps here; the website's download buttons serve them directly from your server." />
+      <div className="divide-y divide-line border-t border-line">
+        {FILE_ROWS.map(([k, label, accept]) => {
+          const f = files[k];
+          const up = busy === k;
+          return (
+            <div key={k} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+              <div className="w-36 shrink-0">
+                <p className="text-sm font-semibold">{label}</p>
+                <p className="text-xs text-muted ltr">{accept.split(',').join(' ')}</p>
+              </div>
+              <div className="min-w-0 flex-1">
+                {up ? (
+                  <div>
+                    <div className="h-2 overflow-hidden rounded-full bg-plum-50"><div className="h-full rounded-full bg-plum-600 transition-all" style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+                    <p className="mt-1 text-xs text-muted">Uploading… {Math.round(progress * 100)}%</p>
+                  </div>
+                ) : f ? (
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium ltr">{f.name} {f.version && <Badge tone="plum" className="ms-1">v{f.version}</Badge>}</p>
+                    <p className="text-xs text-muted">{bytes(f.size)} · uploaded {ago(f.uploadedAt)} · <span className="font-mono ltr">{f.sha256.slice(0, 12)}</span></p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted">No file — the link below is used, or “Coming soon”.</p>
+                )}
+              </div>
+              <Input className="!h-9 !w-28 ltr" placeholder="Version" value={versions[k] || ''} onChange={(e) => setVersions((v) => ({ ...v, [k]: e.target.value }))} disabled={!!busy} />
+              <input
+                ref={(el) => {
+                  inputs.current[k] = el;
+                }}
+                type="file"
+                accept={accept}
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void send(k, file);
+                }}
+              />
+              <Button size="sm" variant="secondary" icon={<FileUp className="h-4 w-4" />} loading={up} disabled={!!busy && !up} onClick={() => inputs.current[k]?.click()}>
+                {f ? 'Replace' : 'Upload'}
+              </Button>
+              {f && !up && (
+                <>
+                  <a className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-plum-50 hover:text-plum-700" href={`/api/app/v1/download/${k}`} title="Download"><Download className="h-4 w-4" /></a>
+                  <button className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600" onClick={() => void remove(k, f)} title="Remove"><Trash2 className="h-4 w-4" /></button>
+                </>
+              )}
+            </div>
+          );
+        })}
       </div>
     </Card>
   );

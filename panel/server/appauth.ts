@@ -45,7 +45,12 @@ const RETURN_URLS = [
   /^https:\/\/[0-9a-f]{40}\.extensions\.allizom\.org\/$/, // Firefox extension
   /^http:\/\/127\.0\.0\.1:\d{4,5}\/oauth\/[A-Za-z0-9_-]{22,64}$/, // desktop apps: loopback redirect (RFC 8252), random path per attempt
 ];
-const allowedReturn = (url: unknown) => (typeof url === 'string' && RETURN_URLS.some((re) => re.test(url)) ? url : APP_SCHEME);
+/** The website's account page (publicUrl + /account) is allowed too, so customers can sign in there. */
+const allowedReturn = (url: unknown, publicUrl: string) => {
+  if (typeof url !== 'string') return APP_SCHEME;
+  if (publicUrl && url === `${publicUrl.replace(/\/+$/, '')}/account`) return url;
+  return RETURN_URLS.some((re) => re.test(url)) ? url : APP_SCHEME;
+};
 
 // ------------------------------------------------------------------ JWKS / JWT
 interface Jwk {
@@ -102,6 +107,8 @@ const GOOGLE = { jwks: 'https://www.googleapis.com/oauth2/v3/certs', iss: ['acco
 const APPLE = { jwks: 'https://appleid.apple.com/auth/keys', iss: ['https://appleid.apple.com'] };
 
 // ---------------------------------------------------------------------- routes
+export type AppAuth = ReturnType<typeof registerAppAuth>;
+
 export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
   const { store, agent, audit, error } = deps;
   const signupIpLimiter = new FailureLimiter(5, 60 * 60_000); // 5 new accounts / IP / hour
@@ -239,7 +246,7 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
     if (googleStates.size > 5000) throw error(429, 'Too many sign-ins in progress, try again later');
     const state = crypto.randomBytes(18).toString('base64url');
     const nonce = crypto.randomBytes(18).toString('base64url');
-    googleStates.set(state, { nonce, returnTo: allowedReturn(req.query?.return), expires: Date.now() + 10 * 60_000 });
+    googleStates.set(state, { nonce, returnTo: allowedReturn(req.query?.return, s.publicUrl), expires: Date.now() + 10 * 60_000 });
     const q = new URLSearchParams({
       client_id: s.googleClientIds[0],
       redirect_uri: googleRedirectUri(),
@@ -298,7 +305,7 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
     if (!s.appleClientIds.length || !s.publicUrl) throw error(403, 'Apple sign-in is not enabled');
     const state = crypto.randomBytes(18).toString('base64url');
     const nonce = crypto.randomBytes(18).toString('base64url');
-    appleStates.set(state, { nonce, returnTo: allowedReturn(req.query?.return), expires: Date.now() + 10 * 60_000 });
+    appleStates.set(state, { nonce, returnTo: allowedReturn(req.query?.return, s.publicUrl), expires: Date.now() + 10 * 60_000 });
     const q = new URLSearchParams({
       client_id: s.appleClientIds[0],
       redirect_uri: appleRedirectUri(),
@@ -393,6 +400,22 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
   });
 
   app.get('/api/app-accounts', async () => store.accounts);
+
+  /** Used by the customer portal (portal.ts). */
+  return {
+    requireSignup,
+    usernameFree,
+    createOnNodes,
+    vpnPassword,
+    signupLimited: (ip: string) => signupIpLimiter.blocked(ip),
+    signupCounted: (ip: string) => signupIpLimiter.fail(ip),
+    /** Redeems a one-time code from a finished Google / Apple web sign-in. */
+    consumeCode(code: string) {
+      const entry = oneTimeCodes.get(code);
+      oneTimeCodes.delete(code);
+      return entry && entry.expires >= Date.now() ? entry : null;
+    },
+  };
 }
 
 function summarize(accounts: readonly AppAccount[]) {
