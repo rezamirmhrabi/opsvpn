@@ -10,13 +10,13 @@ import type { SiteData } from './site';
 
 export const fallback: SiteData = {
   plans: [
-    { id: 'm1', name: 'Monthly', days: 30, devices: 2, price: 3.99, oldPrice: null, currency: '$', currencyAfter: false, badge: '', featured: false, features: [], buyUrl: 'https://t.me/opsvpn' },
-    { id: 'm3', name: 'Quarterly', days: 90, devices: 3, price: 9.99, oldPrice: 11.97, currency: '$', currencyAfter: false, badge: 'Most popular', featured: true, features: [], buyUrl: 'https://t.me/opsvpn' },
-    { id: 'm12', name: 'Yearly', days: 365, devices: 5, price: 29.99, oldPrice: 47.88, currency: '$', currencyAfter: false, badge: 'Best value', featured: false, features: [], buyUrl: 'https://t.me/opsvpn' },
+    { id: 'm1', name: 'Monthly', days: 30, devices: 2, price: 3.99, oldPrice: null, currency: '$', currencyAfter: false, badge: '', featured: false, features: [], buyUrl: '' },
+    { id: 'm3', name: 'Quarterly', days: 90, devices: 3, price: 9.99, oldPrice: 11.97, currency: '$', currencyAfter: false, badge: 'Most popular', featured: true, features: [], buyUrl: '' },
+    { id: 'm12', name: 'Yearly', days: 365, devices: 5, price: 29.99, oldPrice: 47.88, currency: '$', currencyAfter: false, badge: 'Best value', featured: false, features: [], buyUrl: '' },
   ],
   links: {
-    buyUrl: 'https://t.me/opsvpn',
-    telegram: 'https://t.me/opsvpn',
+    buyUrl: '',
+    telegram: '',
     email: 'support@opsvpn.live',
     downloads: { android: '', ios: '', windows: '', macos: '', chrome: '', firefox: '' },
   },

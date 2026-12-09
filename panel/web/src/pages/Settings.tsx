@@ -301,13 +301,13 @@ function SignupCard() {
       <CardHeader
         icon={<Smartphone className="h-5 w-5" />}
         title="App sign-up"
-        subtitle="Let people create an account in the app with a username, Google or Apple"
+        subtitle="Let people create an account on the website (opsvpn.live/account) and in the apps, with a username, Google or Apple"
         action={data?.enabled ? <Badge tone="green" dot>Open</Badge> : <Badge tone="gray" dot>Closed</Badge>}
       />
       {form && data && (
         <div className="space-y-4 px-5 pb-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3">
-            <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} label="Allow new accounts from the app" />
+            <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} label="Allow new accounts (website and apps)" />
             <p className="text-xs text-muted">
               {data.accounts.total} app accounts · {data.accounts.password} username · {data.accounts.google} Google · {data.accounts.apple} Apple
             </p>

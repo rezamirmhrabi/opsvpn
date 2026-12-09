@@ -84,8 +84,8 @@ export interface AppFile {
 }
 
 export const DEFAULT_SITE: SiteSettings = {
-  buyUrl: 'https://t.me/opsvpn',
-  telegram: 'https://t.me/opsvpn',
+  buyUrl: '',
+  telegram: '',
   email: 'support@opsvpn.live',
   downloads: { android: '', ios: '', windows: '', macos: '', chrome: '', firefox: '' },
 };
@@ -123,6 +123,11 @@ export class Store {
     if (!Array.isArray(this.data.plans)) this.data.plans = DEFAULT_PLANS.map((p) => ({ ...p, features: [...p.features] }));
     const site: Partial<SiteSettings> = this.data.site || {};
     this.data.site = { ...DEFAULT_SITE, ...site, downloads: { ...DEFAULT_SITE.downloads, ...(site.downloads || {}) } };
+    // Older versions shipped a placeholder Telegram link (not a real account): clear it.
+    const PLACEHOLDER = 'https://t.me/opsvpn';
+    if (this.data.site.buyUrl === PLACEHOLDER) this.data.site.buyUrl = '';
+    if (this.data.site.telegram === PLACEHOLDER) this.data.site.telegram = '';
+    for (const p of this.data.plans) if (p.buyUrl === PLACEHOLDER) p.buyUrl = '';
     if (!this.data.portalKey) {
       this.data.portalKey = crypto.randomBytes(32).toString('base64url');
       if (fs.existsSync(this.file)) this.save();

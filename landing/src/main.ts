@@ -4,7 +4,7 @@ import './style.css';
 import { fallback } from './config';
 import { fmtNum, isRtl, lang, setLang, t, type Key } from './i18n';
 import { loadSite, type SiteData } from './site';
-import { appCards, countryName, esc, ext, flagImg, icon, logo, logoMark, planCard } from './ui';
+import { appCards, buyHref, countryName, esc, ext, flagImg, icon, logo, logoMark, planCard } from './ui';
 
 let site: SiteData = fallback;
 
@@ -28,7 +28,7 @@ function nav() {
       <div class="flex items-center gap-2">
         <a href="/account" class="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted transition hover:text-text">${icon('user', 'h-4 w-4')}${t('nav.account')}</a>
         <button data-lang class="hidden lg:inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted transition hover:text-text" aria-label="Language">${icon('languages', 'h-4 w-4')}${t('nav.lang')}</button>
-        <a href="${esc(site.links.buyUrl)}"${ext(site.links.buyUrl)} class="btn-light !h-10 !px-5 !text-[14px] hidden sm:inline-flex">${t('nav.cta')}</a>
+        <a href="${esc(buyHref(site.links.buyUrl))}"${ext(site.links.buyUrl)} class="btn-light !h-10 !px-5 !text-[14px] hidden sm:inline-flex">${t('nav.cta')}</a>
         <button id="menuBtn" class="md:hidden grid h-10 w-10 place-items-center rounded-full border border-line bg-white/[0.04]" aria-label="Menu" aria-expanded="false">${icon('menu')}</button>
       </div>
     </div>
@@ -36,7 +36,7 @@ function nav() {
       <div class="container-x flex flex-col gap-1 py-4">${links.replace(/rounded-full px-3.5 py-2 text-\[14px\]/g, 'rounded-2xl px-4 py-3 text-[16px]')}
         <button data-lang class="rounded-2xl px-4 py-3 text-start text-[16px] font-medium text-muted">${t('nav.lang')}</button>
         <a href="/account" class="rounded-2xl px-4 py-3 text-[16px] font-medium text-muted">${t('nav.account')}</a>
-        <a href="${esc(site.links.buyUrl)}"${ext(site.links.buyUrl)} class="btn-primary mt-2">${t('nav.cta')}</a>
+        <a href="${esc(buyHref(site.links.buyUrl))}"${ext(site.links.buyUrl)} class="btn-primary mt-2">${t('nav.cta')}</a>
       </div>
     </div>
   </header>`;
@@ -103,7 +103,7 @@ function hero() {
         </h1>
         <p class="lead mx-auto max-w-[560px] lg:mx-0 !text-[18px]">${t('hero.text')}</p>
         <div class="mt-9 flex flex-wrap justify-center gap-3 lg:justify-start">
-          <a href="${esc(site.links.buyUrl)}"${ext(site.links.buyUrl)} class="btn-primary">${t('hero.cta')} ${icon('arrow', 'h-4 w-4 flip-rtl')}</a>
+          <a href="${esc(buyHref(site.links.buyUrl))}"${ext(site.links.buyUrl)} class="btn-primary">${t('hero.cta')} ${icon('arrow', 'h-4 w-4 flip-rtl')}</a>
           ${site.plans.length ? `<a href="#pricing" class="btn-ghost">${t('hero.cta2')}</a>` : `<a href="#apps" class="btn-ghost">${icon('download', 'h-4 w-4')} ${t('apps.get')}</a>`}
         </div>
         <ul class="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[14px] text-muted lg:justify-start">${trust}</ul>
@@ -283,7 +283,7 @@ function cta() {
           <h2 class="mt-7 text-[34px] font-bold tracking-[-0.03em] sm:text-[52px]">${t('cta.title')}</h2>
           <p class="mx-auto mt-4 max-w-[520px] text-[17px] text-white/75">${t('cta.text')}</p>
           <div class="mt-9 flex flex-wrap justify-center gap-3">
-            <a href="${esc(site.links.buyUrl)}"${ext(site.links.buyUrl)} class="btn-light">${t('cta.btn')} ${icon('arrow', 'h-4 w-4 flip-rtl')}</a>
+            <a href="${esc(buyHref(site.links.buyUrl))}"${ext(site.links.buyUrl)} class="btn-light">${t('cta.btn')} ${icon('arrow', 'h-4 w-4 flip-rtl')}</a>
             ${sup ? `<a href="${esc(sup)}"${ext(sup)} class="btn border border-white/25 bg-white/5 text-white hover:bg-white/10">${icon('send', 'h-4 w-4')} ${t('cta.support')}</a>` : ''}
           </div>
         </div>

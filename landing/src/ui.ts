@@ -4,6 +4,8 @@ import { downloadFor, PLATFORMS, type Plan, type SiteData } from './site';
 
 /** Everything that comes from the panel is text: escape it before it goes into markup. */
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** The buy buttons go to the account page (sign-up) until a buy link is set in the panel. */
+export const buyHref = (url: string) => url || '/account';
 export const ext = (href: string) => (/^https?:/i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : '');
 
 // ------------------------------------------------------------------ icons
@@ -112,7 +114,7 @@ export function planCard(p: Plan, compact = false) {
     <ul class="mt-7 space-y-3 text-[14.5px]">
       ${feats.map((x) => `<li class="flex items-start gap-3"><span class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${f ? 'bg-white/15 text-white' : 'bg-teal-500/15 text-teal-300'}">${icon('check', 'h-3 w-3', 3)}</span><span class="${f ? 'text-white/90' : 'text-text/85'}">${x}</span></li>`).join('')}
     </ul>
-    <a href="${esc(p.buyUrl)}"${ext(p.buyUrl)} class="${f ? 'btn-light' : 'btn-ghost'} mt-9 w-full">${t('price.buy')} ${icon('arrow', 'h-4 w-4 flip-rtl')}</a>
+    <a href="${esc(buyHref(p.buyUrl))}"${ext(p.buyUrl)} class="${f ? 'btn-light' : 'btn-ghost'} mt-9 w-full">${t('price.buy')} ${icon('arrow', 'h-4 w-4 flip-rtl')}</a>
   </div>`;
 }
 
