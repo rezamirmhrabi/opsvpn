@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppAccount, NodeConfig, Store } from './store.js';
 import { FailureLimiter, randomPassword } from './security.js';
+import { emailReady } from './email.js';
 
 interface AgentResult<T = unknown> {
   ok: boolean;
@@ -184,7 +185,7 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
     if (!(await usernameFree(username))) throw error(409, 'Could not pick a username, try again');
     const password = randomPassword(16);
     const r = await createOnNodes(username, password, `app sign-up (${provider}${email ? `, ${email}` : ''})`);
-    store.addAccount({ username, provider, subject: claims.sub, email, createdAt: new Date().toISOString() });
+    store.addAccount({ username, provider, subject: claims.sub, email, emailVerified: !!email, createdAt: new Date().toISOString() });
     signupIpLimiter.fail(req.ip);
     audit(req, `app.${provider}.signup`, username, true, `${r.ok}/${r.total} servers`);
     return { username, password, created: true };
@@ -198,6 +199,11 @@ export function registerAppAuth(app: FastifyInstance, deps: AppAuthDeps) {
     const s = cfg();
     return {
       signupEnabled: s.enabled && store.nodes.length > 0,
+      /** Why sign-up is unavailable, so the website can say it: 'disabled' | 'no-servers' | null. */
+      signupClosedReason: !s.enabled ? 'disabled' : store.nodes.length === 0 ? 'no-servers' : null,
+      /** Website sign-up asks for an emailed code; "forgot password" works. */
+      emailVerification: emailReady(store.email) && store.email.requireVerification,
+      passwordReset: emailReady(store.email),
       trialDays: s.trialDays,
       google: { enabled: s.googleClientIds.length > 0, serverClientId: s.googleClientIds[0] ?? null },
       apple: { enabled: s.appleClientIds.length > 0 && !!s.publicUrl },

@@ -21,6 +21,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { NodeConfig, Store } from './store.js';
 import type { AppAuth } from './appauth.js';
 import { FailureLimiter } from './security.js';
+import { EMAIL_RE, emailReady, sendCode, type CodeKind, type Lang } from './email.js';
 
 interface AgentResult<T = unknown> {
   ok: boolean;
@@ -143,8 +144,10 @@ export function registerPortal(app: FastifyInstance, deps: PortalDeps) {
   // ------------------------------------------------------------- sign-in
   app.post<{ Body: { username?: string; password?: string } }>(`${COOKIE_PATH}/login`, async (req, reply) => {
     requireCsrf(req);
-    const username = String(req.body?.username || '').trim();
+    let username = String(req.body?.username || '').trim();
     const password = String(req.body?.password || '');
+    // Signing in with the account's email works too.
+    if (username.includes('@')) username = store.findAccountByEmail(username)?.username || username;
     if (loginIpLimiter.blocked(req.ip) || loginUserLimiter.blocked(username.toLowerCase())) {
       throw error(429, 'Too many attempts. Try again in a few minutes.');
     }
@@ -160,20 +163,156 @@ export function registerPortal(app: FastifyInstance, deps: PortalDeps) {
     return { ok: true };
   });
 
-  app.post<{ Body: { username?: string; password?: string } }>(`${COOKIE_PATH}/signup`, async (req, reply) => {
+  // ------------------------------------------------- email codes (sign-up, reset)
+  interface Pending {
+    kind: CodeKind;
+    username: string;
+    email: string;
+    password: string; // sign-up only, until the code is confirmed
+    codeHash: string;
+    expires: number;
+    attempts: number;
+    sends: number;
+    sentAt: number;
+    lang: Lang;
+  }
+  const pending = new Map<string, Pending>();
+  const emailIpLimiter = new FailureLimiter(20, 60 * 60_000); // emails sent per IP per hour (shared mobile IPs)
+  const emailToLimiter = new FailureLimiter(5, 60 * 60_000); // emails per address per hour
+  const codeIpLimiter = new FailureLimiter(30, 15 * 60_000); // wrong codes per IP
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of pending) if (v.expires < now) pending.delete(k);
+  }, 60_000).unref();
+  const hashCode = (id: string, code: string) => crypto.createHash('sha256').update(`${id}\n${code}`).digest('hex');
+  const langOf = (v: unknown): Lang => (v === 'fa' ? 'fa' : 'en');
+  const verifyOn = () => emailReady(store.email) && store.email.requireVerification;
+
+  /** Creates a pending entry and emails its code. A fake entry sends nothing (unknown address on reset). */
+  async function startCode(req: FastifyRequest, p: Omit<Pending, 'codeHash' | 'expires' | 'attempts' | 'sends' | 'sentAt'>, fake = false) {
+    if (emailIpLimiter.blocked(req.ip) || emailToLimiter.blocked(p.email)) throw error(429, 'Too many emails. Try again in an hour.');
+    if (pending.size > 20_000) throw error(429, 'Too many requests, try again later');
+    const id = crypto.randomBytes(18).toString('base64url');
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    const entry: Pending = { ...p, codeHash: hashCode(id, code), expires: Date.now() + 15 * 60_000, attempts: 0, sends: 1, sentAt: Date.now() };
+    emailIpLimiter.fail(req.ip);
+    emailToLimiter.fail(p.email);
+    if (!fake) {
+      try {
+        await sendCode(store, p.email, code, p.kind, p.lang);
+      } catch (e) {
+        audit(req, `portal.email.${p.kind}`, p.username, false, e instanceof Error ? e.message : 'send failed');
+        throw error(502, 'Could not send the email. Check the address or try again later.');
+      }
+    }
+    pending.set(id, entry);
+    return id;
+  }
+
+  function takeCode(req: FastifyRequest, id: string, code: string, kind: CodeKind) {
+    if (codeIpLimiter.blocked(req.ip)) throw error(429, 'Too many wrong codes. Try again later.');
+    const p = pending.get(id);
+    if (!p || p.kind !== kind || p.expires < Date.now()) throw error(400, 'This code has expired. Ask for a new one.');
+    const a = Buffer.from(p.codeHash);
+    const b = Buffer.from(hashCode(id, code.replace(/\D/g, '')));
+    if (!crypto.timingSafeEqual(a, b)) {
+      codeIpLimiter.fail(req.ip);
+      if (++p.attempts >= 5) pending.delete(id);
+      throw error(400, p.attempts >= 5 ? 'Too many wrong codes. Ask for a new one.' : 'The code is not correct');
+    }
+    pending.delete(id);
+    return p;
+  }
+
+  app.post<{ Body: { username?: string; email?: string; password?: string; lang?: string } }>(`${COOKIE_PATH}/signup`, async (req, reply) => {
     requireCsrf(req);
     auth.requireSignup();
     const username = String(req.body?.username || '').trim();
+    const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     if (!/^[A-Za-z0-9._-]{3,32}$/.test(username)) throw error(400, 'Username: 3–32 characters, letters, digits and . _ -');
+    if (!EMAIL_RE.test(email)) throw error(400, 'Enter a valid email address');
     if (password.length < 8 || password.length > 128 || /[\r\n]/.test(password)) throw error(400, 'Password must be at least 8 characters');
     if (auth.signupLimited(req.ip)) throw error(429, 'Too many new accounts from this network. Try again later.');
+    if (store.findAccountByEmail(email)) throw error(409, 'An account with this email already exists. Sign in or reset your password.');
     if (!(await auth.usernameFree(username))) throw error(409, 'This username is taken');
-    const r = await auth.createOnNodes(username, password, 'website sign-up');
-    store.addAccount({ username, provider: 'password', subject: null, email: null, createdAt: new Date().toISOString() });
+    if (verifyOn()) {
+      const id = await startCode(req, { kind: 'signup', username, email, password, lang: langOf(req.body?.lang) });
+      audit(req, 'portal.signup.code', username, true, email);
+      return { verify: true, id, email };
+    }
+    const r = await auth.createOnNodes(username, password, `website sign-up (${email})`);
+    store.addAccount({ username, provider: 'password', subject: null, email, emailVerified: false, createdAt: new Date().toISOString() });
     auth.signupCounted(req.ip);
     audit(req, 'portal.signup', username, true, `${r.ok}/${r.total} servers`);
     issue(reply, username, password);
+    return { ok: true };
+  });
+
+  app.post<{ Body: { id?: string; code?: string } }>(`${COOKIE_PATH}/signup/verify`, async (req, reply) => {
+    requireCsrf(req);
+    const p = takeCode(req, String(req.body?.id || ''), String(req.body?.code || ''), 'signup');
+    auth.requireSignup();
+    // Someone may have taken the name or the address while the code was on its way.
+    if (store.findAccountByEmail(p.email)) throw error(409, 'An account with this email already exists. Sign in or reset your password.');
+    if (!(await auth.usernameFree(p.username))) throw error(409, 'This username was just taken. Start again with another one.');
+    const r = await auth.createOnNodes(p.username, p.password, `website sign-up (${p.email})`);
+    store.addAccount({ username: p.username, provider: 'password', subject: null, email: p.email, emailVerified: true, createdAt: new Date().toISOString() });
+    auth.signupCounted(req.ip);
+    audit(req, 'portal.signup', p.username, true, `${r.ok}/${r.total} servers, email verified`);
+    issue(reply, p.username, p.password);
+    return { ok: true };
+  });
+
+  app.post<{ Body: { id?: string } }>(`${COOKIE_PATH}/code/resend`, async (req) => {
+    requireCsrf(req);
+    const p = pending.get(String(req.body?.id || ''));
+    if (!p || p.expires < Date.now()) throw error(400, 'This code has expired. Start again.');
+    if (Date.now() - p.sentAt < 60_000) throw error(429, 'Wait a minute before asking for another code.');
+    if (p.sends >= 5) throw error(429, 'Too many emails. Start again later.');
+    if (emailIpLimiter.blocked(req.ip) || emailToLimiter.blocked(p.email)) throw error(429, 'Too many emails. Try again in an hour.');
+    const id = String(req.body?.id);
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    if (p.username) {
+      try {
+        await sendCode(store, p.email, code, p.kind, p.lang);
+      } catch {
+        throw error(502, 'Could not send the email. Try again later.');
+      }
+    }
+    Object.assign(p, { codeHash: hashCode(id, code), expires: Date.now() + 15 * 60_000, attempts: 0, sends: p.sends + 1, sentAt: Date.now() });
+    emailIpLimiter.fail(req.ip);
+    emailToLimiter.fail(p.email);
+    return { ok: true };
+  });
+
+  // Forgot password: always answers the same way, so it does not reveal which addresses have accounts.
+  app.post<{ Body: { login?: string; lang?: string } }>(`${COOKIE_PATH}/reset/start`, async (req) => {
+    requireCsrf(req);
+    if (!emailReady(store.email)) throw error(400, 'Password reset by email is not available. Please contact support.');
+    const login = String(req.body?.login || '').trim();
+    if (!login || login.length > 254) throw error(400, 'Enter your email or username');
+    const acc = login.includes('@') ? store.findAccountByEmail(login) : store.findAccount(login);
+    const ok = !!acc?.email && USER_RE.test(acc.username);
+    const email = ok ? acc!.email! : login.toLowerCase();
+    const id = await startCode(req, { kind: 'reset', username: ok ? acc!.username : '', email, password: '', lang: langOf(req.body?.lang) }, !ok);
+    audit(req, 'portal.reset.code', ok ? acc!.username : undefined, ok, ok ? undefined : 'no account with an email');
+    return { id };
+  });
+
+  app.post<{ Body: { id?: string; code?: string; password?: string } }>(`${COOKIE_PATH}/reset/finish`, async (req, reply) => {
+    requireCsrf(req);
+    const next = String(req.body?.password || '');
+    if (next.length < 8 || next.length > 128 || /[\r\n]/.test(next)) throw error(400, 'The new password must be at least 8 characters');
+    const p = takeCode(req, String(req.body?.id || ''), String(req.body?.code || ''), 'reset');
+    if (!p.username) throw error(400, 'The code is not correct');
+    const u = encodeURIComponent(p.username);
+    const results = await Promise.all(store.nodes.map((n) => agent(n, 'PATCH', `/users/${u}`, { password: next })));
+    const ok = results.filter((r) => r.ok).length;
+    audit(req, 'portal.reset', p.username, ok > 0, `${ok}/${results.length} servers`);
+    if (!ok) throw error(502, 'Could not change the password. Try again later.');
+    store.updateAccount(p.username, { emailVerified: true });
+    issue(reply, p.username, next);
     return { ok: true };
   });
 

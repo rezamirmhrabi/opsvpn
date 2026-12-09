@@ -35,9 +35,19 @@ interface Me {
 }
 interface Cfg {
   signupEnabled: boolean;
+  signupClosedReason?: 'disabled' | 'no-servers' | null;
   trialDays: number;
   google: { enabled: boolean };
   apple: { enabled: boolean };
+  emailVerification?: boolean;
+  passwordReset?: boolean;
+}
+/** A code was emailed: the sign-up waits for it, or a password reset does. */
+interface Step {
+  kind: 'signup' | 'reset';
+  id: string;
+  to: string;
+  sentAt: number;
 }
 
 class HttpError extends Error {
@@ -53,7 +63,9 @@ let site: SiteData = fallback;
 let cfg: Cfg | null = null;
 let me: Me | null = null;
 let view: 'loading' | 'auth' | 'dash' | 'error' = 'loading';
-let tab: 'in' | 'up' = 'in';
+let tab: 'in' | 'up' | 'reset' = 'in';
+let step: Step | null = null;
+let signupDraft: { username: string; email: string } | null = null;
 let authError = '';
 let busy = '';
 let showPw = false;
@@ -73,9 +85,36 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     throw new HttpError(0, t('acc.err.network'));
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new HttpError(res.status, (data as { message?: string }).message || t('acc.err.generic'));
+  if (!res.ok) {
+    const msg = (data as { message?: string }).message || '';
+    throw new HttpError(res.status, (lang === 'fa' && FA_ERR[msg]) || msg || t('acc.err.generic'));
+  }
   return data as T;
 }
+
+/** Persian for the panel's most common sign-up / sign-in messages (the API answers in English). */
+const FA_ERR: Record<string, string> = {
+  'Wrong username or password': 'نام کاربری یا رمز عبور اشتباه است.',
+  'Too many attempts. Try again in a few minutes.': 'تلاش‌های زیادی انجام شد. چند دقیقه دیگر امتحان کنید.',
+  'The code is not correct': 'کد وارد شده درست نیست.',
+  'This code has expired. Ask for a new one.': 'این کد منقضی شده است. کد جدید بگیرید.',
+  'This code has expired. Start again.': 'این کد منقضی شده است. دوباره شروع کنید.',
+  'Too many wrong codes. Ask for a new one.': 'کد اشتباه زیاد وارد شد. کد جدید بگیرید.',
+  'Too many wrong codes. Try again later.': 'کد اشتباه زیاد وارد شد. کمی بعد دوباره امتحان کنید.',
+  'Wait a minute before asking for another code.': 'یک دقیقه صبر کنید و بعد کد جدید بخواهید.',
+  'Too many emails. Try again in an hour.': 'ایمیل‌های زیادی فرستاده شد. یک ساعت دیگر دوباره امتحان کنید.',
+  'Too many emails. Start again later.': 'ایمیل‌های زیادی فرستاده شد. بعداً دوباره شروع کنید.',
+  'Could not send the email. Check the address or try again later.': 'ارسال ایمیل ممکن نشد. آدرس را بررسی کنید یا بعداً امتحان کنید.',
+  'Enter a valid email address': 'یک آدرس ایمیل معتبر وارد کنید.',
+  'An account with this email already exists. Sign in or reset your password.': 'با این ایمیل قبلاً حساب ساخته شده است. وارد شوید یا رمز را بازیابی کنید.',
+  'This username is taken': 'این نام کاربری قبلاً گرفته شده است.',
+  'This username was just taken. Start again with another one.': 'این نام کاربری همین الان گرفته شد. با نام دیگری دوباره شروع کنید.',
+  'Username: 3–32 characters, letters, digits and . _ -': 'نام کاربری: ۳ تا ۳۲ نویسه، حروف انگلیسی، عدد و . _ -',
+  'Password must be at least 8 characters': 'رمز عبور باید حداقل ۸ نویسه باشد.',
+  'The new password must be at least 8 characters': 'رمز جدید باید حداقل ۸ نویسه باشد.',
+  'Servers are unreachable, try again later': 'سرورها در دسترس نیستند، کمی بعد امتحان کنید.',
+  'Too many new accounts from this network. Try again later.': 'از این شبکه حساب‌های زیادی ساخته شده است. بعداً امتحان کنید.',
+};
 
 const tt = (k: Key, s: string, n?: number) => t(k, n).replace('%s', s);
 const locale = () => (lang === 'fa' ? 'fa-IR' : 'en-US');
@@ -154,49 +193,100 @@ function header() {
   </header>`;
 }
 
-function field(name: string, label: string, type = 'text', auto = '') {
+function field(name: string, label: string, type = 'text', auto = '', attrs = '') {
   return `<label class="block">
     <span class="mb-1.5 block text-[13px] font-medium text-text/80">${label}</span>
-    <input name="${name}" type="${type}" ${auto ? `autocomplete="${auto}"` : ''} required dir="ltr"
+    <input name="${name}" type="${type}" ${auto ? `autocomplete="${auto}"` : ''} required dir="ltr" ${attrs}
       class="h-12 w-full rounded-2xl border border-line bg-white/[0.03] px-4 text-[15px] outline-none transition placeholder:text-muted/60 focus:border-plum-400 focus:bg-white/[0.05] focus:ring-4 focus:ring-plum-500/20" />
   </label>`;
 }
 
+const codeField = () =>
+  field('code', t('acc.code'), 'text', 'one-time-code', 'inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••••" style="letter-spacing:.5em;text-align:center;font-size:20px"');
+
+function resendLeft() {
+  return step ? Math.max(0, 60 - Math.floor((Date.now() - step.sentAt) / 1000)) : 0;
+}
+function resendLabel() {
+  const left = resendLeft();
+  return left ? tt('acc.code.wait', fmtNum(left)) : t('acc.code.resend');
+}
+
+/** The form part of the auth card, by state. */
+function authForm(up: boolean) {
+  const btn = (label: string) => `<button class="btn-primary mt-2 w-full" ${busy ? 'disabled' : ''}>${busy === 'auth' ? spinner() : ''}${label}</button>`;
+  const link = (act: string, label: string) => `<button type="button" data-act="${act}" class="text-[13px] font-semibold text-blush-300 hover:text-blush-400">${label}</button>`;
+  const resend = `<button type="button" id="resendBtn" data-act="resend" class="text-[13px] font-semibold text-blush-300 hover:text-blush-400 disabled:cursor-default disabled:text-muted" ${resendLeft() ? 'disabled' : ''}>${resendLabel()}</button>`;
+  if (step?.kind === 'signup')
+    return `<p class="mb-5 text-[14px] leading-6 text-muted">${tt('acc.code.d', `<b class="text-text" dir="ltr">${esc(step.to)}</b>`)}</p>
+      <form id="codeForm" class="auth-form space-y-4" novalidate>
+        ${codeField()}
+        ${btn(t('acc.code.verify'))}
+      </form>
+      <p class="mt-4 text-[12.5px] text-muted">${t('acc.code.spam')}</p>
+      <div class="mt-4 flex items-center justify-between gap-3">${link('code-back', t('acc.code.change'))}${resend}</div>`;
+  if (tab === 'reset')
+    return step
+      ? `<p class="mb-5 text-[14px] leading-6 text-muted">${tt('acc.reset.d2', `<b class="text-text" dir="ltr">${esc(step.to)}</b>`)}</p>
+        <form id="resetFinish" class="auth-form space-y-4" novalidate>
+          ${codeField()}
+          ${field('password', t('acc.pw.new'), 'password', 'new-password')}
+          ${field('password2', t('acc.pass2'), 'password', 'new-password')}
+          ${btn(t('acc.reset.do'))}
+        </form>
+        <p class="mt-4 text-[12.5px] text-muted">${t('acc.code.spam')}</p>
+        <div class="mt-4 flex items-center justify-between gap-3">${link('tab-in', t('acc.back'))}${resend}</div>`
+      : `<p class="mb-5 text-[14px] leading-6 text-muted">${t('acc.reset.d')}</p>
+        <form id="resetStart" class="auth-form space-y-4" novalidate>
+          ${field('login', t('acc.login'), 'text', 'username')}
+          ${btn(t('acc.reset.send'))}
+        </form>
+        <div class="mt-4">${link('tab-in', t('acc.back'))}</div>`;
+  return `<form id="authForm" class="auth-form space-y-4" novalidate>
+      ${field('username', t(up ? 'acc.user' : 'acc.login'), 'text', 'username')}
+      ${up ? field('email', t('acc.email'), 'email', 'email', 'inputmode="email"') : ''}
+      ${field('password', t('acc.pass'), 'password', up ? 'new-password' : 'current-password')}
+      ${up ? field('password2', t('acc.pass2'), 'password', 'new-password') : ''}
+      ${!up && cfg?.passwordReset ? `<div class="-mt-1 text-end">${link('tab-reset', t('acc.forgot'))}</div>` : ''}
+      ${btn(t(up ? 'acc.signup' : 'acc.signin'))}
+    </form>`;
+}
+
 function authView() {
   const up = tab === 'up';
-  const closed = up && cfg && !cfg.signupEnabled;
+  const reset = tab === 'reset';
+  const coding = step?.kind === 'signup';
+  const closed = up && !coding && cfg && !cfg.signupEnabled;
   const back = encodeURIComponent(`${location.origin}/account`);
   const social = [
     cfg?.google.enabled ? `<a href="/api/app/v1/auth/google/start?return=${back}" class="btn-ghost w-full !text-[15px]"><svg class="h-[18px] w-[18px]" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>${t('acc.google')}</a>` : '',
     cfg?.apple.enabled ? `<a href="/api/app/v1/auth/apple/start?return=${back}" class="btn-ghost w-full !text-[15px]"><svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.62c-.03-2.6 2.12-3.85 2.22-3.91-1.21-1.77-3.09-2.01-3.76-2.04-1.6-.16-3.12.94-3.93.94-.81 0-2.06-.92-3.39-.89-1.74.03-3.35 1.01-4.25 2.57-1.81 3.14-.46 7.79 1.3 10.34.86 1.25 1.89 2.65 3.24 2.6 1.3-.05 1.79-.84 3.36-.84s2.01.84 3.38.81c1.4-.02 2.28-1.27 3.13-2.53.99-1.45 1.4-2.85 1.42-2.92-.03-.01-2.72-1.04-2.75-4.13zM13.79 4.98c.71-.87 1.2-2.07 1.06-3.27-1.03.04-2.28.69-3.02 1.55-.66.76-1.24 1.99-1.09 3.16 1.15.09 2.33-.58 3.05-1.44z"/></svg>${t('acc.apple')}</a>` : '',
   ].filter(Boolean);
+  const title = coding ? 'acc.code.t' : reset ? 'acc.reset.t' : up ? 'acc.signup.t' : 'acc.signin.t';
+  const sub = coding || reset ? '' : `${t(up ? 'acc.signup.d' : 'acc.signin.d')}${up && cfg?.trialDays ? ` ${t('acc.signup.trial', cfg.trialDays)}` : ''}`;
+  const plain = coding || reset; // no tabs, no social buttons
   return `
   <main class="relative min-h-[calc(100svh-68px)] overflow-hidden">
     <div class="aurora"></div><div class="gridlines"></div>
     <div class="container-x relative grid place-items-center py-14 sm:py-20">
       <div class="w-full max-w-[440px]">
         <div class="mb-7 text-center">
-          <h1 class="text-[32px] font-bold tracking-[-0.03em]">${t(up ? 'acc.signup.t' : 'acc.signin.t')}</h1>
-          <p class="mt-2 text-[15px] text-muted">${t(up ? 'acc.signup.d' : 'acc.signin.d')}${up && cfg?.trialDays ? ` ${t('acc.signup.trial', cfg.trialDays)}` : ''}</p>
+          <h1 class="text-[32px] font-bold tracking-[-0.03em]">${t(title)}</h1>
+          ${sub ? `<p class="mt-2 text-[15px] text-muted">${sub}</p>` : ''}
         </div>
         <div class="glass rounded-[28px] p-6 shadow-2xl shadow-black/40 sm:p-8">
-          <div class="mb-6 grid grid-cols-2 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/5">
+          ${plain ? '' : `<div class="mb-6 grid grid-cols-2 gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/5">
             <button data-act="tab-in" class="h-10 rounded-full text-[14px] font-semibold transition ${!up ? 'bg-text text-ink' : 'text-muted hover:text-text'}">${t('acc.signin')}</button>
             <button data-act="tab-up" class="h-10 rounded-full text-[14px] font-semibold transition ${up ? 'bg-text text-ink' : 'text-muted hover:text-text'}">${t('acc.signup')}</button>
-          </div>
-          ${authError ? `<div class="mb-5 flex items-start gap-2.5 rounded-2xl bg-red-500/10 px-4 py-3 text-[14px] text-red-300 ring-1 ring-red-400/20">${icon('alert', 'h-4 w-4 mt-0.5 shrink-0')}<span>${esc(authError)}</span></div>` : ''}
+          </div>`}
+          ${authError ? `<div id="authErr" class="mb-5 flex items-start gap-2.5 rounded-2xl bg-red-500/10 px-4 py-3 text-[14px] text-red-300 ring-1 ring-red-400/20">${icon('alert', 'h-4 w-4 mt-0.5 shrink-0')}<span>${esc(authError)}</span></div>` : ''}
           ${closed
-            ? `<p class="rounded-2xl bg-white/[0.04] px-4 py-4 text-[14px] text-muted">${t('acc.signup.closed')}</p>
+            ? `<p class="rounded-2xl bg-white/[0.04] px-4 py-4 text-[14px] text-muted">${t(cfg?.signupClosedReason === 'no-servers' ? 'acc.signup.noservers' : 'acc.signup.closed')}</p>
                ${site.links.telegram ? `<a href="${esc(site.links.telegram)}"${ext(site.links.telegram)} class="btn-primary mt-4 w-full">${icon('send', 'h-4 w-4')} ${t('cta.support')}</a>` : ''}`
-            : `<form id="authForm" class="space-y-4" novalidate>
-                ${field('username', t('acc.user'), 'text', 'username')}
-                ${field('password', t('acc.pass'), 'password', up ? 'new-password' : 'current-password')}
-                ${up ? field('password2', t('acc.pass2'), 'password', 'new-password') : ''}
-                <button class="btn-primary mt-2 w-full" ${busy ? 'disabled' : ''}>${busy === 'auth' ? spinner() : ''}${t(up ? 'acc.signup' : 'acc.signin')}</button>
-              </form>`}
-          ${social.length && !closed ? `<div class="my-6 flex items-center gap-3 text-[12px] text-muted"><span class="h-px flex-1 bg-line"></span>${t('acc.or')}<span class="h-px flex-1 bg-line"></span></div><div class="space-y-2.5">${social.join('')}</div>` : ''}
+            : authForm(up)}
+          ${social.length && !closed && !plain ? `<div class="my-6 flex items-center gap-3 text-[12px] text-muted"><span class="h-px flex-1 bg-line"></span>${t('acc.or')}<span class="h-px flex-1 bg-line"></span></div><div class="space-y-2.5">${social.join('')}</div>` : ''}
         </div>
-        <p class="mt-6 text-center text-[14px] text-muted">${t(up ? 'acc.haveacc' : 'acc.noacc')} <button data-act="${up ? 'tab-in' : 'tab-up'}" class="font-semibold text-blush-300 hover:text-blush-400">${t(up ? 'acc.signin' : 'acc.signup')}</button></p>
+        ${plain ? '' : `<p class="mt-6 text-center text-[14px] text-muted">${t(up ? 'acc.haveacc' : 'acc.noacc')} <button data-act="${up ? 'tab-in' : 'tab-up'}" class="font-semibold text-blush-300 hover:text-blush-400">${t(up ? 'acc.signin' : 'acc.signup')}</button></p>`}
       </div>
     </div>
   </main>`;
@@ -437,7 +527,32 @@ function render() {
           ? errorView(lastError)
           : dashView(me!);
   document.getElementById('app')!.innerHTML = header() + body;
-  (document.querySelector('#authForm input') as HTMLInputElement | null)?.focus();
+  (document.querySelector('.auth-form input') as HTMLInputElement | null)?.focus();
+  tickResend();
+}
+
+/** Counts the resend button down without re-rendering (that would clear what was typed). */
+let resendTimer = 0;
+function tickResend() {
+  clearInterval(resendTimer);
+  if (!step || !resendLeft()) return;
+  resendTimer = window.setInterval(() => {
+    const b = document.getElementById('resendBtn') as HTMLButtonElement | null;
+    if (!b) return clearInterval(resendTimer);
+    b.textContent = resendLabel();
+    b.disabled = resendLeft() > 0;
+    if (!b.disabled) clearInterval(resendTimer);
+  }, 1000);
+}
+
+/** Puts typed values (never passwords) back after a re-render, e.g. to show an error. */
+function refill(formId: string, v: Record<string, string>) {
+  const f = document.getElementById(formId);
+  if (!f) return;
+  for (const [k, val] of Object.entries(v)) {
+    const i = f.querySelector<HTMLInputElement>(`input[name="${k}"]`);
+    if (i && i.type !== 'password') i.value = val;
+  }
 }
 
 // ------------------------------------------------------------------ actions
@@ -466,26 +581,92 @@ async function onSubmit(e: SubmitEvent) {
   e.preventDefault();
   if (busy) return;
   const v = formValues(f);
-  if (f.id === 'authForm') {
-    if (!v.username || !v.password) return;
-    if (tab === 'up' && v.password !== v.password2) {
-      authError = t('acc.mismatch');
-      return render();
-    }
+  const authFlow = async (fn: () => Promise<void>) => {
     busy = 'auth';
     authError = '';
     render();
     try {
-      await call('POST', tab === 'up' ? '/signup' : '/login', { username: v.username.trim(), password: v.password });
+      await fn();
       busy = '';
-      await loadMe();
+      render();
     } catch (err) {
       busy = '';
       authError = (err as Error).message;
       render();
-      const u = document.querySelector('#authForm input[name=username]') as HTMLInputElement | null;
-      if (u) u.value = v.username;
+      refill(f.id, v);
     }
+  };
+  if (f.id === 'authForm') {
+    const up = tab === 'up';
+    if (!v.username?.trim() || !v.password || (up && !v.email?.trim())) {
+      authError = t('acc.fill');
+      render();
+      return refill(f.id, v);
+    }
+    if (up && v.password !== v.password2) {
+      authError = t('acc.mismatch');
+      render();
+      return refill(f.id, v);
+    }
+    await authFlow(async () => {
+      if (!up) {
+        await call('POST', '/login', { username: v.username.trim(), password: v.password });
+        return loadMe();
+      }
+      const r = await call<{ verify?: boolean; id?: string; email?: string }>('POST', '/signup', {
+        username: v.username.trim(),
+        email: v.email.trim(),
+        password: v.password,
+        lang,
+      });
+      if (r.verify && r.id) {
+        step = { kind: 'signup', id: r.id, to: r.email || v.email.trim(), sentAt: Date.now() };
+        signupDraft = { username: v.username.trim(), email: v.email.trim() };
+        return;
+      }
+      await loadMe();
+    });
+  } else if (f.id === 'codeForm' && step) {
+    const code = (v.code || '').replace(/\D/g, '');
+    if (code.length !== 6) {
+      authError = t('acc.code.bad');
+      return render();
+    }
+    const id = step.id;
+    await authFlow(async () => {
+      await call('POST', '/signup/verify', { id, code });
+      step = null;
+      signupDraft = null;
+      await loadMe();
+    });
+  } else if (f.id === 'resetStart') {
+    const login = (v.login || '').trim();
+    if (!login) return;
+    await authFlow(async () => {
+      const r = await call<{ id: string }>('POST', '/reset/start', { login, lang });
+      step = { kind: 'reset', id: r.id, to: login, sentAt: Date.now() };
+    });
+  } else if (f.id === 'resetFinish' && step) {
+    const code = (v.code || '').replace(/\D/g, '');
+    if (code.length !== 6) {
+      authError = t('acc.code.bad');
+      render();
+      return refill(f.id, v);
+    }
+    if (!v.password) return;
+    if (v.password !== v.password2) {
+      authError = t('acc.mismatch');
+      render();
+      return refill(f.id, v);
+    }
+    const id = step.id;
+    await authFlow(async () => {
+      await call('POST', '/reset/finish', { id, code, password: v.password });
+      step = null;
+      tab = 'in';
+      toast(t('acc.reset.done'));
+      await loadMe();
+    });
   } else if (f.id === 'pwForm') {
     if (!v.current || !v.next) return;
     if (v.next !== v.next2) return toast(t('acc.mismatch'), 'err');
@@ -552,9 +733,46 @@ async function onClick(e: MouseEvent) {
       return render();
     case 'tab-in':
     case 'tab-up':
-      tab = el.getAttribute('data-act') === 'tab-up' ? 'up' : 'in';
+    case 'tab-reset': {
+      const a = el.getAttribute('data-act');
+      tab = a === 'tab-up' ? 'up' : a === 'tab-reset' ? 'reset' : 'in';
       authError = '';
+      step = null;
+      if (tab === 'up') void loadCfg().then(render);
       return render();
+    }
+    case 'code-back': {
+      // Back to the sign-up form, with what was typed (the password has to be entered again).
+      const draft = signupDraft;
+      step = null;
+      authError = '';
+      tab = 'up';
+      render();
+      if (draft) refill('authForm', draft);
+      (document.querySelector('#authForm input[name=email]') as HTMLInputElement | null)?.focus();
+      return;
+    }
+    case 'resend': {
+      if (!step || resendLeft()) return;
+      const b = el as HTMLButtonElement;
+      b.disabled = true;
+      try {
+        await call('POST', '/code/resend', { id: step.id });
+        step.sentAt = Date.now();
+        authError = '';
+        toast(t('acc.code.sent'));
+        tickResend();
+        document.getElementById('authErr')?.remove();
+      } catch (err) {
+        b.disabled = false;
+        toast((err as Error).message, 'err');
+      }
+      if (step) {
+        b.textContent = resendLabel();
+        b.disabled = resendLeft() > 0;
+      }
+      return;
+    }
     case 'pw':
       showPw = !showPw;
       return render();
@@ -579,7 +797,17 @@ async function onClick(e: MouseEvent) {
       me = null;
       view = 'auth';
       tab = 'in';
+      step = null;
       return render();
+  }
+}
+
+async function loadCfg() {
+  try {
+    const r = await fetch('/api/app/v1/config', { credentials: 'omit', cache: 'no-store' });
+    if (r.ok) cfg = (await r.json()) as Cfg;
+  } catch {
+    /* keep the last answer */
   }
 }
 
@@ -593,14 +821,8 @@ export async function mount() {
   const code = q.get('code');
   const err = q.get('error');
   if (code || err) history.replaceState(null, '', '/account');
-  const [s, c] = await Promise.all([
-    loadSite(),
-    fetch('/api/app/v1/config', { credentials: 'omit' })
-      .then((r) => (r.ok ? (r.json() as Promise<Cfg>) : null))
-      .catch(() => null),
-  ]);
+  const [s] = await Promise.all([loadSite(), loadCfg()]);
   site = s.data;
-  cfg = c;
   if (code) {
     try {
       await call('POST', '/exchange', { code });

@@ -17,6 +17,7 @@ import { registerAppAuth } from './appauth.js';
 import { registerSite } from './site.js';
 import { registerPortal } from './portal.js';
 import { registerDownloads } from './downloads.js';
+import { registerEmail } from './email.js';
 import {
   FailureLimiter,
   Session,
@@ -515,6 +516,7 @@ app.patch<{ Params: { username: string }; Body: Record<string, unknown> }>('/api
 app.delete<{ Params: { username: string } }>('/api/users/:username', async (req) => {
   const u = encodeURIComponent(req.params.username);
   const results = await onAllNodesWithUser(req.params.username, (n) => agent(n, 'DELETE', `/users/${u}`));
+  if (results.every((r) => r.ok)) store.deleteAccount(req.params.username); // frees its email for a new sign-up
   auditLog(req, 'user.delete', req.params.username, results.every((r) => r.ok));
   return { results };
 });
@@ -540,6 +542,7 @@ registerPortal(app, { store, auth: appAuth, agent, audit: auditLog, error: (stat
 // ------------------------------------------ website plans and links
 registerSite(app, { store, audit: auditLog, error: (status, message) => new ApiError(status, message) });
 registerDownloads(app, { store, audit: auditLog, error: (status, message) => new ApiError(status, message) });
+registerEmail(app, { store, audit: auditLog, error: (status, message) => new ApiError(status, message) });
 
 // ------------------------------------------------------------- static UI
 if (fs.existsSync(WEB_DIR)) {
