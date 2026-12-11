@@ -46,7 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/rezamirmhrabi/opsvpn/main/server/op
 
 ۳. در پنل: **Servers → Add server** و آدرس `https://<دامنهٔ نود>:9444` و توکن را وارد کنید، بعد **Publish list for apps**.
 
-۴. در پنل: **Settings → App sign-up** را روشن کنید و **Email (SMTP)** را تنظیم کنید. **Website** را برای پلن‌ها، لینک‌ها و فایل اپ‌ها پر کنید.
+۴. در پنل: **Settings → App sign-up** را روشن کنید و **Email** را تنظیم کنید (Resend پیشنهاد می‌شود). **Website** را برای پلن‌ها، لینک‌ها و فایل اپ‌ها پر کنید.
 
 جزئیات هر مرحله در بخش‌های بالا آمده است.
 

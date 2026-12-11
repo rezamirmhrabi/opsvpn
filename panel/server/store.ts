@@ -32,6 +32,10 @@ export interface AppAccount {
 
 /** Outgoing mail (verification and password-reset codes). */
 export interface EmailSettings {
+  /** How mail is sent: the Resend API (an API key) or any SMTP server. */
+  provider: 'resend' | 'smtp';
+  /** Resend API key (re_…). Never sent back to the browser. */
+  resendKey: string;
   host: string;
   port: number;
   security: 'ssl' | 'starttls' | 'none';
@@ -39,11 +43,13 @@ export interface EmailSettings {
   pass: string;
   fromEmail: string;
   fromName: string;
-  /** Website sign-up needs the emailed code (only when SMTP is set up). */
+  /** Website sign-up needs the emailed code (only when email is set up). */
   requireVerification: boolean;
 }
 
 export const DEFAULT_EMAIL: EmailSettings = {
+  provider: 'resend',
+  resendKey: '',
   host: '',
   port: 587,
   security: 'starttls',
@@ -267,7 +273,10 @@ export class Store {
   }
 
   get email(): Readonly<EmailSettings> {
-    return { ...DEFAULT_EMAIL, ...(this.data.email || {}) };
+    const saved: Partial<EmailSettings> = this.data.email || {};
+    // Panels set up before Resend support keep using their SMTP server.
+    const provider = saved.provider ?? (saved.host ? 'smtp' : 'resend');
+    return { ...DEFAULT_EMAIL, ...saved, provider };
   }
   setEmail(settings: EmailSettings) {
     this.data.email = settings;
