@@ -27,6 +27,7 @@ DATA_DIR=./data COOKIE_SECURE=0 npm start                                     # 
 | `PORT` | `8080` | پورت |
 | `HOST` | `127.0.0.1` | آدرس گوش دادن |
 | `COOKIE_SECURE` | `1` | برای HTTP محلی `0` بگذارید |
+| `RESEND_API_URL` | `https://api.resend.com` | فقط برای تست با سرور ساختگی Resend |
 | `TRUST_PROXY` | روشن | پنل پشت Caddy است و IP واقعی کاربر را از هدر پراکسی می‌خواند؛ با `0` خاموش می‌شود |
 
 دستورهای مفید: `npm run typecheck` (بررسی نوع‌ها در سرور و وب) و `npm run build`.
@@ -36,7 +37,7 @@ DATA_DIR=./data COOKIE_SECURE=0 npm start                                     # 
   - `main.ts`: ادمین، نودها، کاربران
   - `appauth.ts`: ثبت‌نام اپ، گوگل و اپل
   - `portal.ts`: پنل کاربری `/account`
-  - `email.ts`: SMTP و کدها
+  - `email.ts`: ارسال با Resend یا SMTP، متن ایمیل‌ها، تنظیمات
   - `site.ts`: پلن‌ها و لینک‌ها
   - `downloads.ts`: فایل اپ‌ها
   - `store.ts`: ذخیرهٔ JSON
@@ -78,7 +79,9 @@ Agent برای اجرا به FreeRADIUS، PostgreSQL و WireGuard نیاز دا�
 
 1. یک Agent ساختگی بسازید: یک سرور HTTPS کوچک Node.js که به مسیرهای `/admin/v1/*` جواب بدهد.
 2. به آن گواهی self-signed با نام `localhost` بدهید، و پنل را با `NODE_EXTRA_CA_CERTS=<cert.pem>` اجرا کنید. بررسی TLS را خاموش نکنید.
-3. برای ایمیل، یک سرور SMTP ساده روی `127.0.0.1:2525` اجرا کنید و در پنل Security را روی `None` بگذارید.
+3. برای ایمیل یکی از این دو کار را بکنید:
+   - یک سرور SMTP ساده روی `127.0.0.1:2525` اجرا کنید و در پنل Security را روی `None` بگذارید.
+   - یک سرور ساختگی جای Resend بسازید که به `POST /emails` جواب بدهد، و پنل را با `RESEND_API_URL=http://127.0.0.1:<port>` اجرا کنید.
 4. با Playwright کل مسیر را خودکار تست کنید: ثبت‌نام، کد، ورود، بازیابی رمز.
 
 ## روند گیت

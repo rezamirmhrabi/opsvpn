@@ -1,12 +1,12 @@
 /**
  * Outgoing email: verification codes for website sign-up and password resets.
  *
- *   GET  /api/email-settings          admin (the password is never sent back)
+ *   GET  /api/email-settings          admin (the API key and password are never sent back)
  *   PUT  /api/email-settings          admin
  *   POST /api/email-settings/test     admin: {to} sends a test message
  *
- * Mail goes out through the SMTP server set in the panel (Gmail, Zoho, Brevo,
- * your host's mail server…), so it is delivered from your own address.
+ * Mail goes out through Resend (https://resend.com, an API key and a verified
+ * domain) or through any SMTP server (Gmail, Zoho, your host's mail server…).
  */
 import nodemailer from 'nodemailer';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -22,7 +22,42 @@ export const EMAIL_RE = /^[^\s@<>"',;()\\[\]]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-
 export type Lang = 'en' | 'fa';
 export type CodeKind = 'signup' | 'reset';
 
-export const emailReady = (s: EmailSettings) => !!(s.host && s.fromEmail);
+export const emailReady = (s: EmailSettings) => !!s.fromEmail && (s.provider === 'resend' ? !!s.resendKey : !!s.host);
+
+const RESEND_API = (process.env.RESEND_API_URL || 'https://api.resend.com').replace(/\/+$/, '');
+const RESEND_KEY_RE = /^re_[A-Za-z0-9_-]{8,200}$/;
+
+interface Mail {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+/** Sends one message with the configured provider. Throws with a readable message on failure. */
+async function deliver(s: EmailSettings, m: Mail) {
+  const name = s.fromName || 'OpsVPN';
+  if (s.provider === 'resend') {
+    let res: Response;
+    try {
+      res = await fetch(`${RESEND_API}/emails`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${s.resendKey}`, 'Content-Type': 'application/json', 'User-Agent': 'opsvpn-panel' },
+        body: JSON.stringify({ from: `${name} <${s.fromEmail}>`, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch {
+      throw new Error('Resend could not be reached');
+    }
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      const msg = String(body.message || `HTTP ${res.status}`).slice(0, 300);
+      throw new Error(`Resend: ${msg}`);
+    }
+    return;
+  }
+  await transport(s).sendMail({ from: { name, address: s.fromEmail }, ...m });
+}
 
 function transport(s: EmailSettings) {
   return nodemailer.createTransport({
@@ -77,8 +112,7 @@ export async function sendCode(store: Store, to: string, code: string, kind: Cod
   if (!emailReady(s)) throw new Error('Email is not set up');
   const T = TEXT[lang][kind];
   const f = [TEXT[lang].expires, TEXT[lang].ignore];
-  await transport(s).sendMail({
-    from: { name: s.fromName || 'OpsVPN', address: s.fromEmail },
+  await deliver(s, {
     to,
     subject: `${T.subject}: ${code}`,
     text: `${T.title}\n\n${T.body}\n\n${code}\n\n${f.join('\n')}`,
@@ -88,8 +122,8 @@ export async function sendCode(store: Store, to: string, code: string, kind: Cod
 
 export function registerEmail(app: FastifyInstance, { store, audit, error }: Deps) {
   const view = () => {
-    const { pass, ...rest } = store.email;
-    return { ...rest, hasPassword: !!pass, ready: emailReady(store.email) };
+    const { pass, resendKey, ...rest } = store.email;
+    return { ...rest, hasPassword: !!pass, hasResendKey: !!resendKey, ready: emailReady(store.email) };
   };
 
   app.get('/api/email-settings', async () => view());
@@ -103,17 +137,22 @@ export function registerEmail(app: FastifyInstance, { store, audit, error }: Dep
     const port = Number(b.port ?? cur.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw error(400, 'SMTP port: 1–65535');
     const security = b.security === 'ssl' || b.security === 'none' ? b.security : 'starttls';
+    const provider = b.provider === 'smtp' ? 'smtp' : 'resend';
+    // An empty key field keeps the saved key; clearResendKey removes it.
+    const newKey = typeof b.resendKey === 'string' ? b.resendKey.trim() : '';
+    if (newKey && !RESEND_KEY_RE.test(newKey)) throw error(400, 'Resend API key: it starts with re_ (Resend → API Keys)');
+    const resendKey = b.clearResendKey === true ? '' : newKey || cur.resendKey;
     const fromEmail = str(b.fromEmail, 254);
     if (fromEmail && !EMAIL_RE.test(fromEmail)) throw error(400, 'From address is not a valid email');
-    if (host && !fromEmail) throw error(400, 'Set the From address');
+    if (!fromEmail && (provider === 'resend' ? resendKey : host)) throw error(400, 'Set the From address');
     const fromName = str(b.fromName, 60).replace(/[\r\n"<>]/g, '');
     const user = str(b.user, 254).replace(/[\r\n]/g, '');
     // An empty password field keeps the saved one, but only for the same server and login:
     // the saved password is never sent to a different host. clearPassword removes it.
     const keep = host === cur.host && user === cur.user ? cur.pass : '';
     const pass = b.clearPassword === true ? '' : typeof b.pass === 'string' && b.pass ? b.pass.replace(/[\r\n]/g, '').slice(0, 300) : keep;
-    store.setEmail({ host, port, security, user, pass, fromEmail, fromName, requireVerification: b.requireVerification !== false });
-    audit(req, 'email.settings', undefined, true, host || 'off');
+    store.setEmail({ provider, resendKey, host, port, security, user, pass, fromEmail, fromName, requireVerification: b.requireVerification !== false });
+    audit(req, 'email.settings', undefined, true, emailReady(store.email) ? (provider === 'resend' ? 'resend' : host) : 'off');
     return view();
   });
 
@@ -121,10 +160,9 @@ export function registerEmail(app: FastifyInstance, { store, audit, error }: Dep
     const to = String(req.body?.to || '').trim();
     if (!EMAIL_RE.test(to)) throw error(400, 'Enter a valid email address');
     const s = store.email;
-    if (!emailReady(s)) throw error(400, 'Save the SMTP settings first');
+    if (!emailReady(s)) throw error(400, 'Save the email settings first');
     try {
-      await transport(s).sendMail({
-        from: { name: s.fromName || 'OpsVPN', address: s.fromEmail },
+      await deliver(s, {
         to,
         subject: TEXT.en.test.subject,
         text: TEXT.en.test.body,

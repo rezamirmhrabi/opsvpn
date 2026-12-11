@@ -338,8 +338,10 @@ function SignupCard() {
   );
 }
 
-// ------------------------------------------------------------------ email (SMTP)
+// ------------------------------------------------------------------ email (Resend or SMTP)
 interface EmailSettings {
+  provider: 'resend' | 'smtp';
+  hasResendKey: boolean;
   host: string;
   port: number;
   security: 'ssl' | 'starttls' | 'none';
@@ -361,15 +363,15 @@ const SMTP_PRESETS: { name: string; host: string; port: number; security: EmailS
 function EmailCard() {
   const { toast } = useUi();
   const { data, reload } = useAsync(() => get<EmailSettings>('/email-settings'), []);
-  const [form, setForm] = useState<(Omit<EmailSettings, 'hasPassword' | 'ready' | 'port'> & { port: string; pass: string }) | null>(null);
+  const [form, setForm] = useState<(Omit<EmailSettings, 'hasPassword' | 'hasResendKey' | 'ready' | 'port'> & { port: string; pass: string; resendKey: string }) | null>(null);
   const [saving, setSaving] = useState(false);
   const [testTo, setTestTo] = useState('');
   const [testing, setTesting] = useState(false);
   const [hint, setHint] = useState('');
   useEffect(() => {
     if (data && !form) {
-      const { hasPassword: _h, ready: _r, ...rest } = data;
-      setForm({ ...rest, port: String(data.port), pass: '' });
+      const { hasPassword: _h, hasResendKey: _k, ready: _r, ...rest } = data;
+      setForm({ ...rest, port: String(data.port), pass: '', resendKey: '' });
     }
   }, [data, form]);
 
@@ -403,43 +405,71 @@ function EmailCard() {
     <Card>
       <CardHeader
         icon={<Mail className="h-5 w-5" />}
-        title="Email (SMTP)"
+        title="Email"
         subtitle="Sends the verification code on website sign-up and the “forgot password” code"
         action={data?.ready ? <Badge tone="green" dot>On</Badge> : <Badge tone="gray" dot>Not set up</Badge>}
       />
       {form && data && (
         <div className="space-y-4 px-5 pb-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted">Quick fill:</span>
-            {SMTP_PRESETS.map((p) => (
-              <button key={p.name} className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium hover:border-plum-300 hover:text-plum-700" onClick={() => { setForm({ ...form, host: p.host, port: String(p.port), security: p.security }); setHint(p.hint); }}>
-                {p.name}
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1 sm:max-w-sm">
+            {(['resend', 'smtp'] as const).map((p) => (
+              <button
+                key={p}
+                className={`h-9 rounded-lg text-sm font-semibold transition ${form.provider === p ? 'bg-white text-plum-800 shadow-sm' : 'text-muted hover:text-ink'}`}
+                onClick={() => setForm({ ...form, provider: p })}
+              >
+                {p === 'resend' ? 'Resend (recommended)' : 'SMTP'}
               </button>
             ))}
           </div>
-          {hint && <p className="rounded-xl bg-plum-50 px-4 py-2.5 text-xs text-plum-800">{hint}</p>}
-          <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-            <Field label="SMTP server"><Input className="ltr" placeholder="smtp.gmail.com" value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} /></Field>
-            <Field label="Port"><Input className="ltr" type="number" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} /></Field>
-            <Field label="Security">
-              <Select value={form.security} onChange={(e) => setForm({ ...form, security: e.target.value as EmailSettings['security'] })}>
-                <option value="ssl">SSL / TLS (465)</option>
-                <option value="starttls">STARTTLS (587)</option>
-                <option value="none">None</option>
-              </Select>
-            </Field>
-          </div>
+          {form.provider === 'resend' ? (
+            <>
+              <p className="rounded-xl bg-plum-50 px-4 py-2.5 text-xs leading-5 text-plum-800">
+                In resend.com: <b>Domains → Add domain</b> (e.g. opsvpn.live) and add the DNS records it shows, then <b>API Keys → Create API key</b> with “Sending access”. The From address must be on the verified domain.
+              </p>
+              <Field label="Resend API key" hint={data.hasResendKey ? 'Saved. Leave empty to keep it.' : 'Starts with re_'}>
+                <Input className="ltr" type="password" autoComplete="new-password" placeholder={data.hasResendKey ? '••••••••' : 're_…'} value={form.resendKey} onChange={(e) => setForm({ ...form, resendKey: e.target.value })} />
+              </Field>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">Quick fill:</span>
+                {SMTP_PRESETS.map((p) => (
+                  <button key={p.name} className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium hover:border-plum-300 hover:text-plum-700" onClick={() => { setForm({ ...form, host: p.host, port: String(p.port), security: p.security }); setHint(p.hint); }}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              {hint && <p className="rounded-xl bg-plum-50 px-4 py-2.5 text-xs text-plum-800">{hint}</p>}
+              <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+                <Field label="SMTP server"><Input className="ltr" placeholder="smtp.gmail.com" value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} /></Field>
+                <Field label="Port"><Input className="ltr" type="number" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} /></Field>
+                <Field label="Security">
+                  <Select value={form.security} onChange={(e) => setForm({ ...form, security: e.target.value as EmailSettings['security'] })}>
+                    <option value="ssl">SSL / TLS (465)</option>
+                    <option value="starttls">STARTTLS (587)</option>
+                    <option value="none">None</option>
+                  </Select>
+                </Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Username"><Input className="ltr" autoComplete="off" placeholder="you@gmail.com" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} /></Field>
+                <Field label="Password" hint={data.hasPassword ? 'Saved. Leave empty to keep it (changing the host or username clears it).' : undefined}>
+                  <Input className="ltr" type="password" autoComplete="new-password" placeholder={data.hasPassword ? '••••••••' : ''} value={form.pass} onChange={(e) => setForm({ ...form, pass: e.target.value })} />
+                </Field>
+              </div>
+            </>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Username"><Input className="ltr" autoComplete="off" placeholder="you@gmail.com" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} /></Field>
-            <Field label="Password" hint={data.hasPassword ? 'Saved. Leave empty to keep it (changing the host or username clears it).' : undefined}>
-              <Input className="ltr" type="password" autoComplete="new-password" placeholder={data.hasPassword ? '••••••••' : ''} value={form.pass} onChange={(e) => setForm({ ...form, pass: e.target.value })} />
+            <Field label="From address" hint={form.provider === 'resend' ? 'An address on your verified domain, e.g. no-reply@opsvpn.live' : 'Usually the same as the username'}>
+              <Input className="ltr" placeholder="no-reply@opsvpn.live" value={form.fromEmail} onChange={(e) => setForm({ ...form, fromEmail: e.target.value })} />
             </Field>
-            <Field label="From address" hint="Usually the same as the username"><Input className="ltr" placeholder="no-reply@opsvpn.live" value={form.fromEmail} onChange={(e) => setForm({ ...form, fromEmail: e.target.value })} /></Field>
             <Field label="From name"><Input value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })} /></Field>
           </div>
           <div className="rounded-xl bg-canvas px-4 py-3">
             <Toggle checked={form.requireVerification} onChange={(v) => setForm({ ...form, requireVerification: v })} label="Website sign-up must confirm the email with a code" />
-            <p className="mt-1 text-xs text-muted">Without SMTP, sign-up still asks for an email but cannot confirm it, and “forgot password” is off.</p>
+            <p className="mt-1 text-xs text-muted">Without email set up, sign-up still asks for an email but cannot confirm it, and “forgot password” is off.</p>
           </div>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex items-end gap-2">
