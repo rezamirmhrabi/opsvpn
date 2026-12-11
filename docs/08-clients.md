@@ -1,0 +1,149 @@
+<div dir="rtl">
+
+# ۸. اپ‌ها: اندروید، iOS، ویندوز، مک، افزونهٔ مرورگر
+
+[← فهرست](README.md)
+
+همهٔ اپ‌ها دو آدرس دارند:
+
+| آدرس | کاربرد | مقدار فعلی |
+|---|---|---|
+| **Node API** | ورود، لیست سرور، کانفیگ VPN | `https://opsvpn.tech:9444/api/v1/` |
+| **Panel API** | ساخت حساب، ورود با گوگل/اپل، حذف حساب | `https://opsvpn.live/api/app/v1/` |
+
+اپ‌ها بعد از ورود، لیست کامل سرورها را از نود می‌گیرند (همان لیستی که پنل با **Publish list for apps** پخش کرده). برای همین اضافه شدن سرور جدید نیازی به آپدیت اپ ندارد.
+
+اگر دامنه‌ها را عوض کردید، این آدرس‌ها را در هر اپ عوض کنید و دوباره build بگیرید:
+
+| اپ | فایل |
+|---|---|
+| Android | `clients/android/app/build.gradle.kts` → `API_BASE_URL` و `PANEL_API_URL` |
+| iOS | `clients/ios/OpsVPN/Info.plist` → `OPSVPN_API_BASE_URL` |
+| macOS | `clients/macos/Sources/OpsVPN/Core/OpsAPIClient.swift` → `baseURL` |
+| Windows | `clients/windows/src/OpsVPN.Core/Network/OpsApiClient.cs` → `DefaultNodeApi` و `DefaultPanelApi` |
+| افزونهٔ مرورگر | `clients/browser-extension/src/config.js` |
+
+## ترجمه‌ها
+
+متن همهٔ اپ‌ها از یک منبع ساخته می‌شود: `clients/i18n/strings/<زبان>.json`. ۱۷ زبان پشتیبانی می‌شود:
+
+| کد | زبان | کد | زبان | کد | زبان |
+|---|---|---|---|---|---|
+| `en` | انگلیسی | `fa` | فارسی | `ar` | عربی |
+| `ary` | عربی مراکشی | `de` | آلمانی | `es` | اسپانیایی |
+| `fr` | فرانسوی | `hi` | هندی | `id` | اندونزیایی |
+| `it` | ایتالیایی | `ja` | ژاپنی | `ko` | کره‌ای |
+| `pt` | پرتغالی | `ru` | روسی | `tr` | ترکی |
+| `uk` | اوکراینی | `zh` | چینی | | |
+
+بعد از تغییر متن‌ها این دستور را اجرا کنید:
+
+```bash
+node clients/i18n/generate.mjs
+```
+
+این اسکریپت فایل‌های ترجمهٔ اندروید، ویندوز و افزونه را می‌سازد. اگر کلیدی در یک زبان جا افتاده باشد، چیزی نمی‌نویسد و خطا می‌دهد. ترجمه‌های سایت جدا هستند (`landing/src/i18n.ts`).
+
+## اندروید (`clients/android/`)
+
+- Kotlin و Jetpack Compose. `minSdk 26` (اندروید ۸)، `targetSdk 35`. شناسهٔ اپ `com.opsvpn.android`. نسخهٔ فعلی `1.4.0`.
+- پروتکل‌ها:
+  - WireGuard و IKEv2 بدون نیاز به چیز اضافه کار می‌کنند.
+  - برای OpenVPN باید `libovpn3.so` را در `app/src/main/jniLibs/` قرار دهید.
+  - برای Cisco AnyConnect باید `libopenconnect-jni.so` را در همان پوشه قرار دهید.
+- امکانات دیگر: Quick Settings Tile، سرویس پیش‌زمینه، ذخیرهٔ رمزنگاری‌شده، ورود با گوگل (Credential Manager) و اپل (روش وب).
+
+ساخت:
+
+```bash
+cd clients/android
+gradle assembleDebug      # یا در Android Studio (JDK 17، Android SDK 36)
+gradle assembleRelease    # نسخهٔ انتشار
+```
+
+> **امضا:** پیکربندی فعلی با کلید debug (`keystore/opsvpn-debug.keystore`) امضا می‌کند. برای انتشار، کلید release خودتان را بسازید و در `signingConfigs` وارد کنید، یا از Play App Signing استفاده کنید. فایل keystore و رمزش را هرگز در گیت قرار ندهید. SHA-1 همان کلید را در Google Cloud ثبت کنید ([بخش ۷](07-google-apple-sign-in.md)).
+
+انتشار: فایل APK را در پنل آپلود کنید (**Website → App files → Android**) یا در Google Play منتشر کنید.
+
+## iOS (`clients/ios/`)
+
+- SwiftUI با NetworkExtension.
+- پروتکل‌ها:
+  - WireGuard (WireGuardKit) و IKEv2 بومی کار می‌کنند.
+  - OpenVPN به `OpenVPNAdapter` نیاز دارد.
+  - AnyConnect به `libopenconnect.xcframework` نیاز دارد.
+- ساخت روی مک با Xcode:
+
+```bash
+cd clients/ios
+xcodegen generate
+```
+
+- نیاز به حساب Apple Developer و قابلیت‌های **Network Extensions**، **App Groups** و **Sign in with Apple** روی App ID دارد.
+- انتشار از App Store یا TestFlight.
+
+## macOS (`clients/macos/`)
+
+- اپ منوبار با SwiftUI و نصب‌کنندهٔ `.pkg`.
+- ابزارهای WireGuard، OpenVPN و OpenConnect داخل اپ قرار می‌گیرند. یک helper با دسترسی root و قانون sudoers هم نصب می‌شود، به همین دلیل اتصال رمز مک را نمی‌پرسد.
+
+ساخت روی مک:
+
+```bash
+brew install wireguard-tools wireguard-go bash openvpn openconnect dylibbundler
+bash clients/macos/build-pkg.sh
+```
+
+- خروجی برای همان معماری CPU مکی است که روی آن build می‌گیرید. برای مک‌های M-series روی Apple Silicon build بگیرید.
+- IKEv2 یک بار تأیید پروفایل در **System Settings → Privacy & Security → Profiles** لازم دارد. WireGuard پروتکل پیشنهادی است.
+- سافاری API پراکسی برای افزونه ندارد. کاربران سافاری از اپ مک استفاده کنند، که کل سیستم را از VPN عبور می‌دهد.
+
+## ویندوز (`clients/windows/`)
+
+- .NET 8 و سه پروژه:
+  - `OpsVPN.Core`: API، اعتبارسنجی، ساخت کانفیگ، قوانین kill switch. تست واحد دارد.
+  - `OpsVPN.Service`: سرویس LocalSystem پشت named pipe احراز هویت‌شده. WireGuardNT، IKEv2، OpenVPN، OpenConnect و kill switch با فایروال ویندوز.
+  - `OpsVPN.App`: اپ WPF.
+
+ساخت:
+
+```bash
+cd clients/windows && ./build.sh     # تست‌ها و dist/OpsVPN-Windows-<ver>.zip (نصب با install.ps1 داخل آن)
+iscc installer\OpsVPN.iss            # روی ویندوز، برای ساخت setup.exe
+```
+
+جزئیات امنیتی و محل برنامه‌های VPN: [`clients/windows/README.md`](../clients/windows/README.md).
+
+## افزونهٔ مرورگر (`clients/browser-extension/`)
+
+- Chrome، Edge و Brave (Manifest V3)، و Firefox.
+- ورود و ثبت‌نام، انتخاب لوکیشن، عبور ترافیک **مرورگر** از پراکسی HTTPS نود (`:9444`)، و جلوگیری از نشت WebRTC.
+
+ساخت:
+
+```bash
+cd clients/browser-extension && node build.mjs
+```
+
+- خروجی کروم: `dist/opsvpn-chrome-<ver>.zip`.
+  - انتشار در Chrome Web Store.
+  - برای تست: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrome`.
+- خروجی فایرفاکس: `dist/opsvpn-firefox-<ver>.xpi`.
+  - برای نصب دائمی باید در addons.mozilla.org امضا شود.
+  - برای تست: `about:debugging` → Load Temporary Add-on.
+- پراکسی فقط به آدرس‌های عمومی و پورت‌های `PROXY_ALLOWED_PORTS` وصل می‌شود. رمز اشتباه پشت‌سرهم، ۱۵ دقیقه خطای 429 می‌دهد.
+
+## backend مرکزی (`backend/`): اختیاری
+
+یک کنترل‌پلین NestJS و PostgreSQL که در طراحی اولیه بود. در راه‌اندازی فعلی (پنل و نودها) **استفاده نمی‌شود.** اگر لازمش داشتید:
+
+```bash
+cd backend
+cp .env.example .env     # JWT_SECRET، JWT_REFRESH_SECRET، ADMIN_API_KEY، POSTGRES_PASSWORD را با openssl rand -hex 32 پر کنید
+docker compose up -d
+npm ci && npm run build && set -a && . ./.env && set +a && npm start
+```
+
+تا وقتی یکی از رمزها خالی باشد یا هنوز مقدار نمونه داشته باشد، اجرا نمی‌شود.
+
+</div>
