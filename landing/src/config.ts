@@ -19,6 +19,7 @@ export const fallback: SiteData = {
     telegram: '',
     email: 'support@opsvpn.live',
     downloads: { android: '', ios: '', windows: '', macos: '', chrome: '', firefox: '' },
+    stores: { googlePlay: '', appStore: '', chromeStore: '', firefoxStore: '', edgeStore: '' },
   },
   locations: [{ countryCode: 'DE', city: 'Frankfurt' }],
   files: {},

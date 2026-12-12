@@ -9,7 +9,7 @@
 import crypto from 'node:crypto';
 import { publicFiles } from './downloads.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Plan, SiteSettings, Store } from './store.js';
+import { STORE_HOSTS, type Plan, type SiteSettings, type Store, type StoreLinks } from './store.js';
 
 interface Deps {
   store: Store;
@@ -38,6 +38,15 @@ function link(v: unknown, field: string, error: Deps['error']): string {
   }
   if (!['https:', 'http:', 'tg:', 'mailto:'].includes(u.protocol)) throw error(400, `${field}: only https://, tg:// or mailto: links`);
   return u.toString();
+}
+
+/** An https link to the store's own site, or empty. */
+function storeLink(v: unknown, key: keyof StoreLinks, field: string, error: Deps['error']): string {
+  const s = link(v, field, error);
+  if (!s) return '';
+  const u = new URL(s);
+  if (u.protocol !== 'https:' || !STORE_HOSTS[key].includes(u.hostname)) throw error(400, `${field}: must be an https://${STORE_HOSTS[key][0]}/… link`);
+  return s;
 }
 
 function money(v: unknown, field: string, error: Deps['error']): number {
@@ -115,6 +124,7 @@ export function registerSite(app: FastifyInstance, { store, audit, error }: Deps
   app.put<{ Body: Record<string, unknown> }>('/api/site/settings', async (req) => {
     const b = req.body || {};
     const d = (b.downloads || {}) as Record<string, unknown>;
+    const st = (b.stores || {}) as Record<string, unknown>;
     const email = text(b.email, 120);
     if (email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw error(400, 'Support e-mail is not valid');
     const site: SiteSettings = {
@@ -128,6 +138,13 @@ export function registerSite(app: FastifyInstance, { store, audit, error }: Deps
         macos: link(d.macos, 'macOS link', error),
         chrome: link(d.chrome, 'Chrome link', error),
         firefox: link(d.firefox, 'Firefox link', error),
+      },
+      stores: {
+        googlePlay: storeLink(st.googlePlay, 'googlePlay', 'Google Play link', error),
+        appStore: storeLink(st.appStore, 'appStore', 'App Store link', error),
+        chromeStore: storeLink(st.chromeStore, 'chromeStore', 'Chrome Web Store link', error),
+        firefoxStore: storeLink(st.firefoxStore, 'firefoxStore', 'Firefox Add-ons link', error),
+        edgeStore: storeLink(st.edgeStore, 'edgeStore', 'Edge Add-ons link', error),
       },
     };
     store.setSite(site);

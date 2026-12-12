@@ -1,6 +1,6 @@
 /** Building blocks shared by the home page and the account pages. */
 import { fmtNum, lang, t, type Key } from './i18n';
-import { downloadFor, PLATFORMS, type Plan, type SiteData } from './site';
+import { downloadFor, PLATFORMS, STORES, type Plan, type SiteData, type StoreKey } from './site';
 
 /** Everything that comes from the panel is text: escape it before it goes into markup. */
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -140,4 +140,40 @@ export function appCards(site: SiteData, reveal = true) {
       ? `<a href="${esc(d.href)}"${d.direct ? ' download' : ext(d.href)} class="group ${rv}spot flex items-center gap-4 rounded-3xl border border-line bg-ink-2 p-5 transition hover:border-white/20 hover:-translate-y-0.5">${inner}</a>`
       : `<div class="${rv}flex items-center gap-4 rounded-3xl border border-line bg-ink-2/60 p-5 opacity-80">${inner}</div>`;
   }).join('');
+}
+
+// ------------------------------------------------------------------ store badges
+const LOGO: Record<StoreKey, string> = {
+  googlePlay:
+    '<svg viewBox="0 0 24 24" class="h-7 w-7"><path fill="#00D7FE" d="M3.6 2.2 13.4 12l-9.8 9.8c-.4-.2-.6-.6-.6-1.1V3.3c0-.5.2-.9.6-1.1z"/><path fill="#FFCE00" d="m16.7 15.3-3.3-3.3 3.3-3.3 3.8 2.2c1 .6 1 1.6 0 2.2z"/><path fill="#FF3A44" d="M16.7 15.3 13.4 12l-9.8 9.8c.4.2.9.2 1.4-.1z"/><path fill="#00F076" d="M16.7 8.7 5 2.3c-.5-.3-1-.3-1.4-.1l9.8 9.8z"/></svg>',
+  appStore:
+    '<svg viewBox="0 0 24 24" class="h-7 w-7" fill="#fff"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>',
+  chromeStore:
+    '<svg viewBox="0 0 24 24" class="h-7 w-7"><path fill="#EA4335" d="M12 12 2.47 6.5A11 11 0 0 1 21.53 6.5Z"/><path fill="#FBBC04" d="M12 12 21.53 6.5A11 11 0 0 1 12 23Z"/><path fill="#34A853" d="M12 12 12 23A11 11 0 0 1 2.47 6.5Z"/><circle cx="12" cy="12" r="5.2" fill="#fff"/><circle cx="12" cy="12" r="4.1" fill="#4285F4"/></svg>',
+  firefoxStore:
+    '<svg viewBox="0 0 24 24" class="h-7 w-7"><defs><linearGradient id="ffx-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFBD4F"/><stop offset=".45" stop-color="#FF4F5E"/><stop offset="1" stop-color="#9059FF"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#ffx-g)"/><path fill="#fff" fill-opacity=".9" d="M17.8 8.6c.9 1.3 1.3 2.8 1.1 4.4a7 7 0 0 1-12.5 3.4 6.5 6.5 0 0 0 9.4-2.4c.6-1.6.2-3.4-1-4.6.2 1.4-.3 2.6-1.3 3.3.3-1.9-.6-3.8-2.2-4.8a3.6 3.6 0 0 1 .3-3.1c-2.6.9-4.2 3.3-4.2 6a4 4 0 0 1-1.5-2.4c.6-3.4 3.6-5.9 7.1-5.9 2 0 3.7.8 4.8 2.1z"/></svg>',
+  edgeStore:
+    '<svg viewBox="0 0 24 24" class="h-7 w-7"><defs><linearGradient id="edg-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0C59A4"/><stop offset=".55" stop-color="#1B9DE2"/><stop offset="1" stop-color="#35C1F1"/></linearGradient><linearGradient id="edg-h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#33C481"/><stop offset="1" stop-color="#1B9DE2"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#edg-g)"/><path fill="url(#edg-h)" d="M6 13.5c0-3.6 2.9-6 6.4-6 3.3 0 5.6 2.1 5.6 4.7 0 1.6-1.1 2.8-2.9 2.8-1.3 0-2.1-.6-2.1-1.4 0-.4.3-.6.3-1.3 0-1.4-1.3-2.4-3-2.4-2.4 0-4.3 2.3-4.3 5.4 0 3.4 3 6.2 7.3 6.4a11 11 0 0 1-7.3-8.2z"/></svg>',
+};
+const STORE_TEXT: Record<StoreKey, [Key, string]> = {
+  googlePlay: ['store.gp', 'Google Play'],
+  appStore: ['store.as', 'App Store'],
+  chromeStore: ['store.cws', 'Chrome Web Store'],
+  firefoxStore: ['store.amo', 'Firefox'],
+  edgeStore: ['store.edge', 'Microsoft Edge'],
+};
+
+/** Official store badges: a link opens the store page; without one the badge is greyed out. */
+export function storeBadges(site: SiteData, reveal = true) {
+  const rv = reveal ? 'reveal ' : '';
+  const badges = STORES.map((k) => {
+    const href = site.links.stores?.[k] || '';
+    const [top, name] = STORE_TEXT[k];
+    const inner = `${LOGO[k]}<span class="flex flex-col text-start leading-tight"><span class="text-[10.5px] ${href ? 'text-white/70' : 'text-white/55'}">${href ? t(top) : t('apps.soon')}</span><span class="text-[15.5px] font-semibold tracking-tight text-white" dir="ltr">${name}</span></span>`;
+    const cls = 'inline-flex h-[52px] items-center gap-2.5 rounded-2xl bg-black px-4 ring-1';
+    return href
+      ? `<a href="${esc(href)}"${ext(href)} class="${cls} ring-white/20 transition hover:-translate-y-0.5 hover:ring-white/45" aria-label="${esc(name)}">${inner}</a>`
+      : `<span class="${cls} cursor-default opacity-45 grayscale ring-white/10" aria-disabled="true">${inner}</span>`;
+  }).join('');
+  return `<div class="${rv}mt-10"><p class="mb-4 text-center text-[13px] font-medium text-muted">${t('apps.stores')}</p><div class="flex flex-wrap justify-center gap-3">${badges}</div></div>`;
 }

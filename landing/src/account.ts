@@ -6,7 +6,7 @@
 import { fallback } from './config';
 import { fmtNum, isRtl, lang, setLang, t, type Key } from './i18n';
 import { loadSite, type SiteData } from './site';
-import { appCards, countryName, esc, ext, flagImg, icon, logo, planCard } from './ui';
+import { appCards, countryName, esc, ext, flagImg, icon, logo, planCard, storeBadges } from './ui';
 
 interface Device {
   deviceId: string;
@@ -451,7 +451,7 @@ function dashView(m: Me) {
 
   // ---- downloads, plans, security
   const downloads = `<section class="mt-10"><h2 class="mb-4 flex items-center gap-2.5 text-[20px] font-bold tracking-tight">${icon('download', 'h-5 w-5 text-blush-300')}${t('acc.dl')}</h2>
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${appCards(site, false)}</div></section>`;
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${appCards(site, false)}</div>${storeBadges(site, false)}</section>`;
   const n = site.plans.length;
   const plans = plansOn
     ? `<section id="renew" class="mt-12 scroll-mt-24"><h2 class="flex items-center gap-2.5 text-[20px] font-bold tracking-tight">${icon('card', 'h-5 w-5 text-blush-300')}${t('acc.plans')}</h2>

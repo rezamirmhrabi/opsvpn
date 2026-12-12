@@ -101,7 +101,26 @@ export interface SiteSettings {
   telegram: string;
   email: string;
   downloads: { android: string; ios: string; windows: string; macos: string; chrome: string; firefox: string };
+  /** Store pages; the website shows each store's badge and greys it out until its link is set. */
+  stores: StoreLinks;
 }
+
+export interface StoreLinks {
+  googlePlay: string;
+  appStore: string;
+  chromeStore: string;
+  firefoxStore: string;
+  edgeStore: string;
+}
+
+/** The host each store link must point to (checked when the links are saved). */
+export const STORE_HOSTS: Record<keyof StoreLinks, string[]> = {
+  googlePlay: ['play.google.com'],
+  appStore: ['apps.apple.com'],
+  chromeStore: ['chromewebstore.google.com', 'chrome.google.com'],
+  firefoxStore: ['addons.mozilla.org'],
+  edgeStore: ['microsoftedge.microsoft.com'],
+};
 
 export type Platform = keyof SiteSettings['downloads'];
 export const PLATFORMS: Platform[] = ['android', 'ios', 'windows', 'macos', 'chrome', 'firefox'];
@@ -120,6 +139,7 @@ export const DEFAULT_SITE: SiteSettings = {
   telegram: '',
   email: 'support@opsvpn.live',
   downloads: { android: '', ios: '', windows: '', macos: '', chrome: '', firefox: '' },
+  stores: { googlePlay: '', appStore: '', chromeStore: '', firefoxStore: '', edgeStore: '' },
 };
 
 export const DEFAULT_PLANS: Plan[] = [
@@ -155,7 +175,7 @@ export class Store {
     this.data.signup = { ...DEFAULT_SIGNUP, ...(this.data.signup || {}) };
     if (!Array.isArray(this.data.plans)) this.data.plans = DEFAULT_PLANS.map((p) => ({ ...p, features: [...p.features] }));
     const site: Partial<SiteSettings> = this.data.site || {};
-    this.data.site = { ...DEFAULT_SITE, ...site, downloads: { ...DEFAULT_SITE.downloads, ...(site.downloads || {}) } };
+    this.data.site = { ...DEFAULT_SITE, ...site, downloads: { ...DEFAULT_SITE.downloads, ...(site.downloads || {}) }, stores: { ...DEFAULT_SITE.stores, ...(site.stores || {}) } };
     // Older versions shipped a placeholder Telegram link (not a real account): clear it.
     const PLACEHOLDER = 'https://t.me/opsvpn';
     if (this.data.site.buyUrl === PLACEHOLDER) this.data.site.buyUrl = '';

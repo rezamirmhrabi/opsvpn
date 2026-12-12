@@ -25,7 +25,10 @@ interface SiteSettings {
   telegram: string;
   email: string;
   downloads: Record<'android' | 'ios' | 'windows' | 'macos' | 'chrome' | 'firefox', string>;
+  stores: Record<StoreKey, string>;
 }
+
+type StoreKey = 'googlePlay' | 'appStore' | 'chromeStore' | 'firefoxStore' | 'edgeStore';
 
 interface SiteData {
   plans: Plan[];
@@ -362,6 +365,14 @@ function LinksCard({ initial, onSaved }: { initial: SiteSettings; onSaved: () =>
   const [saving, setSaving] = useState(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const dl = (k: keyof SiteSettings['downloads'], v: string) => setForm({ ...form, downloads: { ...form.downloads, [k]: v } });
+  const sl = (k: StoreKey, v: string) => setForm({ ...form, stores: { ...form.stores, [k]: v } });
+  const STORES: [StoreKey, string, string][] = [
+    ['googlePlay', 'Google Play', 'https://play.google.com/store/apps/details?id=com.opsvpn.android'],
+    ['appStore', 'App Store', 'https://apps.apple.com/app/…'],
+    ['chromeStore', 'Chrome Web Store', 'https://chromewebstore.google.com/detail/…'],
+    ['firefoxStore', 'Firefox Add-ons', 'https://addons.mozilla.org/firefox/addon/…'],
+    ['edgeStore', 'Edge Add-ons', 'https://microsoftedge.microsoft.com/addons/detail/…'],
+  ];
 
   const save = async () => {
     setSaving(true);
@@ -411,6 +422,24 @@ function LinksCard({ initial, onSaved }: { initial: SiteSettings; onSaved: () =>
                   <Input className="ltr" placeholder="https://…" value={form.downloads[k]} onChange={(e) => dl(k, e.target.value)} />
                   {form.downloads[k] && (
                     <a className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line text-muted hover:text-plum-700" href={form.downloads[k]} target="_blank" rel="noopener noreferrer" title="Open">
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  )}
+                </div>
+              </Field>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 flex items-center gap-2 text-[13px] font-medium text-ink/80"><ExternalLink className="h-4 w-4 text-plum-600" /> Store badges</p>
+          <p className="mb-3 text-xs text-muted">The site always shows these badges. Until a link is set the badge is greyed out with “Coming soon”; with a link it opens the store page.</p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {STORES.map(([k, label, ph]) => (
+              <Field key={k} label={label}>
+                <div className="flex gap-2">
+                  <Input className="ltr" placeholder={ph} value={form.stores?.[k] ?? ''} onChange={(e) => sl(k, e.target.value)} />
+                  {form.stores?.[k] && (
+                    <a className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line text-muted hover:text-plum-700" href={form.stores[k]} target="_blank" rel="noopener noreferrer" title="Open">
                       <ExternalLink className="h-4 w-4" />
                     </a>
                   )}
