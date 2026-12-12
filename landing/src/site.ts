@@ -31,6 +31,27 @@ export interface Links {
   telegram: string;
   email: string;
   downloads: Record<'android' | 'ios' | 'windows' | 'macos' | 'chrome' | 'firefox', string>;
+  stores: Record<StoreKey, string>;
+}
+
+export const STORES = ['googlePlay', 'appStore', 'chromeStore', 'firefoxStore', 'edgeStore'] as const;
+export type StoreKey = (typeof STORES)[number];
+const STORE_HOSTS: Record<StoreKey, string[]> = {
+  googlePlay: ['play.google.com'],
+  appStore: ['apps.apple.com'],
+  chromeStore: ['chromewebstore.google.com', 'chrome.google.com'],
+  firefoxStore: ['addons.mozilla.org'],
+  edgeStore: ['microsoftedge.microsoft.com'],
+};
+/** A store link only if it really points to that store over https. */
+function storeUrl(v: unknown, k: StoreKey) {
+  const s = str(v);
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && STORE_HOSTS[k].includes(u.hostname) ? s : '';
+  } catch {
+    return '';
+  }
 }
 
 export interface Location {
@@ -66,6 +87,7 @@ function clean(raw: unknown): SiteData | null {
   const r = raw as Record<string, unknown>;
   const l = (r.links || {}) as Record<string, unknown>;
   const d = (l.downloads || {}) as Record<string, unknown>;
+  const st = (l.stores || {}) as Record<string, unknown>;
   const links: Links = {
     buyUrl: url(l.buyUrl) || fallback.links.buyUrl,
     telegram: url(l.telegram),
@@ -78,6 +100,7 @@ function clean(raw: unknown): SiteData | null {
       chrome: url(d.chrome),
       firefox: url(d.firefox),
     },
+    stores: Object.fromEntries(STORES.map((k) => [k, storeUrl(st[k], k)])) as Record<StoreKey, string>,
   };
   const plans: Plan[] = (Array.isArray(r.plans) ? r.plans : []).slice(0, 12).map((p: Record<string, unknown>, i: number) => ({
     id: str(p.id, 24) || `p${i}`,

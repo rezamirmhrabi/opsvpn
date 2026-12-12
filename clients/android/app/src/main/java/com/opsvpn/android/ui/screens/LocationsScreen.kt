@@ -131,7 +131,7 @@ fun LocationsContent(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(countryName(s.countryCode, currentLocale()), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                        Text(listOf(s.city, s.name).filter { it.isNotBlank() }.distinct().first() + (if (ms != null && ms >= 0) " · $ms ms" else ""), color = c.muted, fontSize = 13.sp)
+                        Text((listOf(s.city, s.name).firstOrNull { it.isNotBlank() } ?: "") + (if (ms != null && ms >= 0) " · $ms ms" else ""), color = c.muted, fontSize = 13.sp)
                     }
                     if (selected) {
                         Icon(Icons.Rounded.CheckCircle, stringResource(R.string.selected), tint = c.accent, modifier = Modifier.size(22.dp))

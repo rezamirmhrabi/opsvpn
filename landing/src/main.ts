@@ -4,7 +4,7 @@ import './style.css';
 import { fallback } from './config';
 import { fmtNum, isRtl, lang, setLang, t, type Key } from './i18n';
 import { loadSite, type SiteData } from './site';
-import { appCards, buyHref, countryName, esc, ext, flagImg, icon, logo, logoMark, planCard } from './ui';
+import { appCards, buyHref, countryName, esc, ext, flagImg, icon, logo, logoMark, planCard, storeBadges } from './ui';
 
 let site: SiteData = fallback;
 
@@ -230,6 +230,7 @@ function apps() {
     <div class="container-x">
       ${sectionHead('apps.kicker', 'apps.title', 'apps.text')}
       <div class="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${appCards(site)}</div>
+      ${storeBadges(site)}
     </div>
   </section>`;
 }

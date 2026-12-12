@@ -56,9 +56,12 @@ class WireGuardEngine(context: Context) : VpnEngine {
                 cfg.dns.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                     .forEach { ifaceBuilder.addDnsServer(InetAddress.getByName(it)) }
 
-                if (cfg.excludedApps.isNotEmpty()) {
-                    ifaceBuilder.excludeApplications(cfg.excludedApps)
+                // GoBackend refuses the whole tunnel if one excluded package is not installed
+                // (uninstalled since, or mistyped), so pass only apps that exist on this device.
+                val installed = cfg.excludedApps.filter { pkg ->
+                    runCatching { appContext.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
                 }
+                if (installed.isNotEmpty()) ifaceBuilder.excludeApplications(installed)
 
                 val peerBuilder = Peer.Builder()
                     .parsePublicKey(cfg.serverPublicKey)

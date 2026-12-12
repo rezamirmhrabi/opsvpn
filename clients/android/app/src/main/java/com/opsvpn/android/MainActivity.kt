@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleAuthIntent(intent)
+        // After a recreation the launch intent comes back too: don't replay an old sign-in code.
+        if (savedInstanceState == null) handleAuthIntent(intent)
         setContent {
             val dark = when (vm.themeMode) {
                 "dark" -> true

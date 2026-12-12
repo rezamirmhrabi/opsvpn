@@ -41,6 +41,9 @@ import java.net.Socket
 
 enum class Phase { SPLASH, AUTH, MAIN }
 
+/** The node agent's HTTPS API / browser-proxy port (opsvpn-install.sh PROXY_PORT). */
+private const val NODE_API_PORT = 9444
+
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as OpsVpnApplication
     private val storage = app.storage
@@ -202,7 +205,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         busy = "apple"
-        SocialSignIn.startApple(activity, 0xFF7B4A6A.toInt())
+        // No browser installed (or all disabled): ActivityNotFoundException.
+        runCatching { SocialSignIn.startApple(activity, 0xFF7B4A6A.toInt()) }.onFailure {
+            busy = null
+            authError = app.tr(R.string.err_apple_failed)
+        }
     }
 
     /** opsvpn://auth?code=… or ?error=… from the Apple web flow. */
@@ -273,7 +280,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     async {
                         s.id to runCatching {
                             val t = System.nanoTime()
-                            Socket().use { it.connect(InetSocketAddress(s.domain.ifBlank { s.publicIp }, 443), 2500) }
+                            // Every node answers on its API/proxy port; 443 is only open when ocserv runs.
+                            Socket().use { it.connect(InetSocketAddress(s.domain.ifBlank { s.publicIp }, NODE_API_PORT), 2500) }
                             ((System.nanoTime() - t) / 1_000_000).toInt()
                         }.getOrDefault(-1)
                     }

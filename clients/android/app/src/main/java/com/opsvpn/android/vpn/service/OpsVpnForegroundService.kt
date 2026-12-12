@@ -11,12 +11,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.content.pm.ServiceInfo
+import android.util.Log
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import com.opsvpn.android.MainActivity
 import com.opsvpn.android.OpsVpnApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class OpsVpnForegroundService : Service() {
@@ -33,16 +38,38 @@ class OpsVpnForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_DISCONNECT) {
             scope.launch {
-                (application as OpsVpnApplication).vpnController.disconnect()
+                runCatching { (application as OpsVpnApplication).vpnController.disconnect() }
                 stopSelf()
             }
             return START_NOT_STICKY
         }
 
         val server = intent?.getStringExtra(EXTRA_SERVER) ?: "OpsVPN"
-        val protocol = intent?.getStringExtra(EXTRA_PROTOCOL) ?: "WireGuard"
-        startForeground(NOTIFICATION_ID, buildNotification(server, protocol))
-        return START_STICKY
+        val protocol = intent?.getStringExtra(EXTRA_PROTOCOL) ?: ""
+        // A service started with startForegroundService() must call startForeground() even if
+        // it is about to stop, or the system kills the app ("did not call startForeground").
+        try {
+            ServiceCompat.startForeground(
+                this, NOTIFICATION_ID, buildNotification(server, protocol),
+                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+            )
+        } catch (e: Exception) {
+            // e.g. ForegroundServiceStartNotAllowedException: the VPN keeps working without it.
+            Log.w(TAG, "startForeground failed", e)
+        }
+        startPending = false
+        if (intent == null || stopRequested) {
+            stopRequested = false
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+        // The tunnel lives in the VpnService, not here: never restart this on its own.
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 
     private fun buildNotification(server: String, protocol: String): Notification {
@@ -62,7 +89,7 @@ class OpsVpnForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("OpsVPN • $server")
-            .setContentText(tr(R.string.notif_text, protocol))
+            .apply { if (protocol.isNotBlank()) setContentText(tr(R.string.notif_text, protocol)) }
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setOngoing(true)
             .setContentIntent(openIntent)
@@ -83,6 +110,9 @@ class OpsVpnForegroundService : Service() {
     }
 
     companion object {
+        private const val TAG = "OpsVpnFgService"
+        @Volatile private var startPending = false
+        @Volatile private var stopRequested = false
         private const val CHANNEL_ID = "opsvpn_status_channel"
         private const val NOTIFICATION_ID = 1001
         private const val EXTRA_SERVER = "extra_server"
@@ -94,15 +124,25 @@ class OpsVpnForegroundService : Service() {
                 putExtra(EXTRA_SERVER, serverName)
                 putExtra(EXTRA_PROTOCOL, protocolName)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            stopRequested = false
+            startPending = true
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                // Starting from the background can be refused; the status notification is optional.
+                startPending = false
+                Log.w(TAG, "could not start status service", e)
             }
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, OpsVpnForegroundService::class.java))
+            // Stopping before onStartCommand ran would crash the app, so let the service stop
+            // itself right after it has called startForeground().
+            if (startPending) {
+                stopRequested = true
+                return
+            }
+            runCatching { context.stopService(Intent(context, OpsVpnForegroundService::class.java)) }
         }
     }
 }

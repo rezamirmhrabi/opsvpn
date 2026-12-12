@@ -1,6 +1,10 @@
 package com.opsvpn.android.ui
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,11 +87,23 @@ private fun MainShell(vm: AppViewModel) {
         if (r.resultCode == Activity.RESULT_OK) vm.connect()
     }
     val activity = LocalContext.current as Activity
+    // Android 13+: the "connected" status notification is hidden until the user allows it.
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var notifAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!notifAsked && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifAsked = true
+            runCatching { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
     val toggle: () -> Unit = {
         if (state is VpnState.Connected || state is VpnState.Connecting) vm.disconnect()
         else {
             val intent = vm.vpn.prepareVpnPermissionIntent(vm.protocol)
-            if (intent != null) permission.launch(intent) else vm.connect()
+            // Some builds ship without the VPN dialog activity: report it instead of crashing.
+            if (intent != null) runCatching { permission.launch(intent) }.onFailure { vm.connect() } else vm.connect()
         }
     }
     // Connect on launch
