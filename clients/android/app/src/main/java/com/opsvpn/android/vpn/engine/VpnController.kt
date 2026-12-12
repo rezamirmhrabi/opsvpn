@@ -11,6 +11,8 @@ import com.opsvpn.android.core.network.ServerNode
 import com.opsvpn.android.core.network.WireGuardRegisterRequest
 import com.opsvpn.android.core.security.SecureStorage
 import com.opsvpn.android.vpn.service.OpsVpnForegroundService
+import android.util.Log
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,7 +31,11 @@ class VpnController(
     private val storage: SecureStorage,
     private val api: OpsApiService
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // A failure in one background job must never take the whole app down.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, t -> Log.e("VpnController", "background job failed", t) }
+    )
 
     private val engines: Map<VpnProtocol, VpnEngine> = mapOf(
         VpnProtocol.WIREGUARD to WireGuardEngine(context),
@@ -49,10 +55,14 @@ class VpnController(
     private var monitorJob: Job? = null
 
     fun prepareVpnPermissionIntent(protocol: VpnProtocol): Intent? {
-        return when (protocol) {
-            VpnProtocol.IKEV2 -> (engines[VpnProtocol.IKEV2] as? Ikev2Engine)?.prepareConsentIntent()
-            else -> VpnService.prepare(context)
-        }
+        // Called straight from a tap: a system error here must not crash the app. On failure
+        // connect() runs anyway and reports what went wrong.
+        return runCatching {
+            when (protocol) {
+                VpnProtocol.IKEV2 -> (engines[VpnProtocol.IKEV2] as? Ikev2Engine)?.prepareConsentIntent()
+                else -> VpnService.prepare(context)
+            }
+        }.onFailure { Log.w("VpnController", "VPN permission check failed", it) }.getOrNull()
     }
 
     /** Serializes connect/disconnect so two engines never run at once. */
@@ -166,12 +176,23 @@ class VpnController(
 
             monitorJob?.cancel()
             monitorJob = scope.launch {
-                while (isActive && _state.value is VpnState.Connected) {
-                    engine.refreshStats()
+                // OpenVPN briefly reports Connecting while it reconnects: keep following it.
+                while (isActive && (_state.value is VpnState.Connected || _state.value is VpnState.Connecting)) {
+                    if (_state.value is VpnState.Connected) runCatching { engine.refreshStats() }
                     delay(1000L)
                 }
                 stateCollectJob.cancel()
                 statsCollectJob.cancel()
+                // The tunnel dropped on its own (error, revoked by another VPN app, server gone):
+                // release the engine and remove the "connected" notification.
+                if (isActive) lifecycle.withLock {
+                    if (activeEngine === engine) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { engine.disconnect() } }
+                        activeEngine = null
+                        OpsVpnForegroundService.stop(context)
+                        _stats.value = TrafficStats()
+                    }
+                }
             }
         } catch (t: Throwable) {
             stateCollectJob.cancel()

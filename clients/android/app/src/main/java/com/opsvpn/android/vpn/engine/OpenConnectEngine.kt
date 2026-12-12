@@ -87,7 +87,8 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
     }
 
     override suspend fun refreshStats() {
-        client?.safeRequestStats()
+        // Waits on the client's lock, which a teardown can hold: keep it off the main thread.
+        withContext(Dispatchers.IO) { runCatching { client?.safeRequestStats() } }
     }
 
     private fun stopInternal() {
@@ -176,26 +177,31 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
             return info.addr ?: ""
         }
 
-        override fun onProcessAuthForm(authForm: AuthForm): Int {
+        // These callbacks run on the native thread: an exception escaping one would abort the
+        // whole process, so each one catches everything.
+        override fun onProcessAuthForm(authForm: AuthForm): Int = try {
             authForm.error?.let { lastError = it }
             var asksPassword = false
-            for (opt in authForm.opts) {
+            for (opt in authForm.opts.orEmpty()) {
+                opt ?: continue
                 if ((opt.flags and OC_FORM_OPT_IGNORE.toLong()) != 0L) continue
                 when (opt.type) {
                     OC_FORM_OPT_TEXT -> opt.value = cfg.username
                     OC_FORM_OPT_PASSWORD -> { opt.value = cfg.password; asksPassword = true }
-                    OC_FORM_OPT_SELECT -> if (opt.value.isNullOrEmpty() && opt.choices.isNotEmpty()) opt.value = opt.choices[0].name
+                    OC_FORM_OPT_SELECT -> if (opt.value.isNullOrEmpty()) opt.choices?.firstOrNull()?.let { opt.value = it.name }
                 }
             }
             if (asksPassword && ++passwordTries > 1) {
                 lastError = context.tr(R.string.err_wrong_credentials)
-                return OC_FORM_RESULT_CANCELLED
-            }
-            return OC_FORM_RESULT_OK
+                OC_FORM_RESULT_CANCELLED
+            } else OC_FORM_RESULT_OK
+        } catch (t: Throwable) {
+            Log.e(TAG, "auth form failed", t)
+            OC_FORM_RESULT_CANCELLED
         }
 
-        override fun onProgress(level: Int, msg: String) {
-            val m = msg.trim()
+        override fun onProgress(level: Int, msg: String?) {
+            val m = msg?.trim().orEmpty()
             Log.i(TAG, m)
             if (level == PRG_ERR && m.isNotEmpty()) lastError = m
         }
@@ -204,7 +210,7 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
             if (verifyServerCert()) 0 else { lastError = context.tr(R.string.err_untrusted_cert); 1 }
 
         override fun onProtectSocket(fd: Int) {
-            svc.protect(fd)
+            runCatching { svc.protect(fd) }
         }
 
         override fun onSetupTun() {
@@ -214,6 +220,10 @@ class OpenConnectEngine(private val context: Context) : VpnEngine {
 
         override fun onStatsUpdate(stats: VPNStats?) {
             stats ?: return
+            runCatching { updateStats(stats) }
+        }
+
+        private fun updateStats(stats: VPNStats) {
             val now = System.currentTimeMillis()
             val (pRx, pTx, pTs) = prev
             val dt = ((now - pTs).coerceAtLeast(1000L)) / 1000.0

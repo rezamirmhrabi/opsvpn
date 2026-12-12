@@ -18,6 +18,7 @@ clients/android/local.properties
 clients/android/.kotlin/
 *.keystore
 *.jks
+clients/android/keystore/release.properties
 
 # Apple (iOS / macOS)
 clients/macos/.swift-module-cache/

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,8 +15,8 @@ android {
         applicationId = "com.opsvpn.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.4.1"
 
         // VPN node API (login, servers, WireGuard, profiles)
         buildConfigField("String", "API_BASE_URL", "\"https://opsvpn.tech:9444/api/v1/\"")
@@ -33,10 +35,28 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Release key for the website APK and the Play upload. Never committed: put it in
+        // keystore/release.properties (storeFile, storePassword, keyAlias, keyPassword) or in
+        // the OPSVPN_KEYSTORE / OPSVPN_KEYSTORE_PASSWORD / OPSVPN_KEY_ALIAS / OPSVPN_KEY_PASSWORD
+        // environment variables. Without it the release build is left unsigned.
+        val props = Properties().apply {
+            rootProject.file("keystore/release.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }
+        fun secret(key: String, env: String): String? = props.getProperty(key) ?: System.getenv(env)
+        val releaseStore = secret("storeFile", "OPSVPN_KEYSTORE")
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStore)
+                storePassword = secret("storePassword", "OPSVPN_KEYSTORE_PASSWORD")
+                keyAlias = secret("keyAlias", "OPSVPN_KEY_ALIAS")
+                keyPassword = secret("keyPassword", "OPSVPN_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -58,6 +78,12 @@ android {
     // libovpnexec.so is an executable: it must be extracted to nativeLibraryDir.
     packaging {
         jniLibs { useLegacyPackaging = true }
+    }
+
+    // The in-app language picker needs every translation on the device, so the Play
+    // bundle must not split them by the system language.
+    bundle {
+        language { enableSplit = false }
     }
 
     buildFeatures {

@@ -2,25 +2,17 @@ package com.opsvpn.android.core.security
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.wireguard.crypto.Key
 import com.wireguard.crypto.KeyPair
+import java.security.KeyStore
 import java.util.UUID
 
 class SecureStorage(context: Context) {
 
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-
-    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
-        context,
-        "opsvpn_secure_prefs",
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs: SharedPreferences = openPrefs(context.applicationContext)
 
     var accessToken: String?
         get() = prefs.getString(KEY_ACCESS_TOKEN, null)
@@ -113,7 +105,8 @@ class SecureStorage(context: Context) {
     fun getOrCreateWireGuardKeyPair(): KeyPair {
         val privB64 = prefs.getString(KEY_WG_PRIVATE, null)
         if (!privB64.isNullOrBlank()) {
-            return KeyPair(Key.fromBase64(privB64))
+            // A damaged key would otherwise make every WireGuard connect throw: make a new one.
+            runCatching { return KeyPair(Key.fromBase64(privB64)) }
         }
         val pair = KeyPair()
         prefs.edit().putString(KEY_WG_PRIVATE, pair.privateKey.toBase64()).apply()
@@ -132,6 +125,44 @@ class SecureStorage(context: Context) {
     }
 
     companion object {
+        private const val TAG = "SecureStorage"
+        private const val FILE = "opsvpn_secure_prefs"
+        private const val MASTER_KEY_ALIAS = MasterKey.DEFAULT_MASTER_KEY_ALIAS
+
+        /**
+         * Opening the encrypted store can fail after the Keystore key is lost or no longer
+         * matches the file (OEM Keystore bugs, device-to-device transfer, restore). Without
+         * this the app would crash on every launch. Recover by starting a fresh store (the user
+         * signs in again); as a last resort keep the app usable with private, unencrypted prefs.
+         */
+        private fun openPrefs(context: Context): SharedPreferences {
+            runCatching { return createEncrypted(context) }
+                .onFailure { Log.w(TAG, "encrypted prefs unreadable, resetting", it) }
+            runCatching {
+                context.deleteSharedPreferences(FILE)
+                KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(MASTER_KEY_ALIAS)
+            }
+            runCatching { return createEncrypted(context) }
+                .onFailure { Log.e(TAG, "encrypted prefs unavailable, using private prefs", it) }
+            return context.getSharedPreferences(FILE + "_fallback", Context.MODE_PRIVATE)
+        }
+
+        private fun createEncrypted(context: Context): SharedPreferences {
+            val masterKey = MasterKey.Builder(context, MASTER_KEY_ALIAS)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            val prefs = EncryptedSharedPreferences.create(
+                context,
+                FILE,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            // Reading forces decryption, so a key/file mismatch shows up here and not later.
+            prefs.all
+            return prefs
+        }
+
         private const val KEY_ACCESS_TOKEN = "access_token"
         private const val KEY_REFRESH_TOKEN = "refresh_token"
         private const val KEY_SESSION_EXPIRES_AT = "session_expires_at"

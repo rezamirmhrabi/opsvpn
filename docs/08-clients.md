@@ -46,11 +46,10 @@ node clients/i18n/generate.mjs
 
 ## اندروید (`clients/android/`)
 
-- Kotlin و Jetpack Compose. `minSdk 26` (اندروید ۸)، `targetSdk 35`. شناسهٔ اپ `com.opsvpn.android`. نسخهٔ فعلی `1.4.0`.
+- Kotlin و Jetpack Compose. `minSdk 26` (اندروید ۸)، `targetSdk 35`. شناسهٔ اپ `com.opsvpn.android`. نسخهٔ فعلی `1.4.1`.
 - پروتکل‌ها:
-  - WireGuard و IKEv2 بدون نیاز به چیز اضافه کار می‌کنند.
-  - برای OpenVPN باید `libovpn3.so` را در `app/src/main/jniLibs/` قرار دهید.
-  - برای Cisco AnyConnect باید `libopenconnect-jni.so` را در همان پوشه قرار دهید.
+  - WireGuard و IKEv2 (اندروید ۱۱ به بالا) بدون نیاز به چیز اضافه کار می‌کنند.
+  - OpenVPN (`libovpnexec.so`) و Cisco AnyConnect (`libopenconnect.so`) در `app/src/main/jniLibs/` هستند و با `native/build-native.sh` ساخته می‌شوند. فقط برای `arm64-v8a` و `armeabi-v7a` ساخته شده‌اند؛ روی گوشی‌های x86 (بیشتر شبیه‌سازها) این دو پروتکل غیرفعال نمایش داده می‌شوند.
 - امکانات دیگر: Quick Settings Tile، سرویس پیش‌زمینه، ذخیرهٔ رمزنگاری‌شده، ورود با گوگل (Credential Manager) و اپل (روش وب).
 
 ساخت:
@@ -61,7 +60,24 @@ gradle assembleDebug      # یا در Android Studio (JDK 17، Android SDK 36)
 gradle assembleRelease    # نسخهٔ انتشار
 ```
 
-> **امضا:** پیکربندی فعلی با کلید debug (`keystore/opsvpn-debug.keystore`) امضا می‌کند. برای انتشار، کلید release خودتان را بسازید و در `signingConfigs` وارد کنید، یا از Play App Signing استفاده کنید. فایل keystore و رمزش را هرگز در گیت قرار ندهید. SHA-1 همان کلید را در Google Cloud ثبت کنید ([بخش ۷](07-google-apple-sign-in.md)).
+> **امضا:**
+> - نسخهٔ debug با کلید ثابت `keystore/opsvpn-debug.keystore` امضا می‌شود. این کلید عمومی است و **برای انتشار مناسب نیست**.
+> - نسخهٔ release با کلید خودتان امضا می‌شود. یک بار بسازید:
+>   ```bash
+>   keytool -genkeypair -keystore keystore/opsvpn-release.jks -alias opsvpn -keyalg RSA -keysize 4096 -validity 10000
+>   ```
+> - سپس فایل `keystore/release.properties` را بسازید. این فایل در گیت نادیده گرفته می‌شود:
+>   ```properties
+>   storeFile=keystore/opsvpn-release.jks
+>   storePassword=...
+>   keyAlias=opsvpn
+>   keyPassword=...
+>   ```
+> - به‌جای این فایل می‌توانید متغیرهای محیطی `OPSVPN_KEYSTORE`، `OPSVPN_KEYSTORE_PASSWORD`، `OPSVPN_KEY_ALIAS` و `OPSVPN_KEY_PASSWORD` را تنظیم کنید.
+> - بدون کلید، خروجی `app-release-unsigned.apk` است و روی گوشی نصب نمی‌شود.
+> - از فایل keystore نسخهٔ پشتیبان نگه دارید. اگر گم شود، دیگر نمی‌توانید نسخهٔ جدیدی منتشر کنید که روی نسخهٔ نصب‌شده آپدیت شود.
+> - SHA-1 همین کلید را در Google Cloud ثبت کنید، وگرنه ورود با گوگل در نسخهٔ release کار نمی‌کند ([بخش ۷](07-google-apple-sign-in.md)). اگر از Play App Signing استفاده می‌کنید، SHA-1 کلید Play را هم ثبت کنید.
+> - برای Google Play از `gradle bundleRelease` استفاده کنید. خروجی آن فایل `.aab` است.
 
 انتشار: فایل APK را در پنل آپلود کنید (**Website → App files → Android**) یا در Google Play منتشر کنید.
 
