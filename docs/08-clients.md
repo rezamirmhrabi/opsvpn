@@ -83,20 +83,24 @@ gradle assembleRelease    # نسخهٔ انتشار
 
 ## iOS (`clients/ios/`)
 
-- SwiftUI با NetworkExtension.
-- پروتکل‌ها:
-  - WireGuard (WireGuardKit) و IKEv2 بومی کار می‌کنند.
-  - OpenVPN به `OpenVPNAdapter` نیاز دارد.
-  - AnyConnect به `libopenconnect.xcframework` نیاز دارد.
-- ساخت روی مک با Xcode:
+- SwiftUI با NetworkExtension، برای iOS 16 به بالا.
+- پروتکل‌های نسخهٔ ۱:
+  - WireGuard (WireGuardKit، افزونهٔ Packet Tunnel).
+  - IKEv2 بومی.
+  - OpenVPN و AnyConnect در این نسخه نیستند.
+- ساخت روی مک با Xcode و XcodeGen. Go هم برای WireGuardKit لازم است:
 
 ```bash
+brew install xcodegen go
 cd clients/ios
-xcodegen generate
+DEVELOPMENT_TEAM=<TeamID> xcodegen
+open OpsVPN.xcodeproj
 ```
 
-- نیاز به حساب Apple Developer و قابلیت‌های **Network Extensions**، **App Groups** و **Sign in with Apple** روی App ID دارد.
-- انتشار از App Store یا TestFlight.
+- App IDها به این قابلیت‌ها نیاز دارند: **Network Extensions**، **Personal VPN**، **App Groups** و **Sign in with Apple**.
+- برای ورود با Apple، `com.opsvpn.client` را در پنل به Apple client IDs اضافه کنید.
+- انتشار در App Store به حساب سازمانی Apple Developer نیاز دارد.
+- جزئیات کامل در [`clients/ios/README.md`](../clients/ios/README.md).
 
 ## macOS (`clients/macos/`)
 

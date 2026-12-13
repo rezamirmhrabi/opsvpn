@@ -224,4 +224,9 @@
     <string name="device_unknown">अज्ञात डिवाइस</string>
     <string name="no_other_devices">कोई दूसरा डिवाइस साइन इन नहीं है।</string>
     <string name="err_device_removed">यह डिवाइस आपके खाते से हटा दिया गया। कृपया फिर से साइन इन करें।</string>
+    <string name="version_line_ios">iOS के लिए OpsVPN · संस्करण %1$s</string>
+    <string name="proto_ikev2_ios_tag">iOS में अंतर्निहित</string>
+    <string name="proto_ikev2_ios_desc">iOS में अंतर्निहित। नेटवर्क बदलने पर जल्दी दोबारा कनेक्ट होता है।</string>
+    <string name="kill_switch_ios_desc">VPN के बाहर इंटरनेट ट्रैफ़िक रोकें, दोबारा कनेक्ट होते समय भी</string>
+    <string name="forgot_password">पासवर्ड भूल गए?</string>
 </resources>

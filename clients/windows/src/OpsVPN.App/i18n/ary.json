@@ -221,5 +221,10 @@
  "last_active": "آخر نشاط %1$s",
  "device_unknown": "جهاز ما معروفش",
  "no_other_devices": "ما كاين حتى جهاز آخر داخل.",
- "err_device_removed": "هاد الجهاز تحيّد من الحساب ديالك. عاود دخل."
+ "err_device_removed": "هاد الجهاز تحيّد من الحساب ديالك. عاود دخل.",
+ "version_line_ios": "OpsVPN ديال iOS · النسخة %1$s",
+ "proto_ikev2_ios_tag": "مدمج ف iOS",
+ "proto_ikev2_ios_desc": "مدمج ف iOS. كيرجع يتكونيكطا بالزربة ملي كتبدل الريزو.",
+ "kill_switch_ios_desc": "بلوكي الترافيك برا VPN، حتى ملي كيرجع يتكونيكطا",
+ "forgot_password": "نسيتي كلمة السر؟"
 }

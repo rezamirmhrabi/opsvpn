@@ -224,4 +224,9 @@
     <string name="device_unknown">Bilinmeyen cihaz</string>
     <string name="no_other_devices">Başka cihazda oturum açık değil.</string>
     <string name="err_device_removed">Bu cihaz hesabınızdan kaldırıldı. Lütfen tekrar giriş yapın.</string>
+    <string name="version_line_ios">iOS için OpsVPN · sürüm %1$s</string>
+    <string name="proto_ikev2_ios_tag">iOS’a yerleşik</string>
+    <string name="proto_ikev2_ios_desc">iOS’a yerleşik. Ağ değiştirdiğinizde hızla yeniden bağlanır.</string>
+    <string name="kill_switch_ios_desc">VPN dışındaki trafiği, yeniden bağlanırken de engelle</string>
+    <string name="forgot_password">Şifreni mi unuttun?</string>
 </resources>

@@ -230,4 +230,9 @@
     <string name="device_unknown">Невідомий пристрій</string>
     <string name="no_other_devices">Інших пристроїв немає.</string>
     <string name="err_device_removed">Цей пристрій видалено з облікового запису. Увійдіть знову.</string>
+    <string name="version_line_ios">OpsVPN для iOS · версія %1$s</string>
+    <string name="proto_ikev2_ios_tag">Вбудований в iOS</string>
+    <string name="proto_ikev2_ios_desc">Вбудований в iOS. Швидко перепідключається під час зміни мережі.</string>
+    <string name="kill_switch_ios_desc">Блокувати трафік поза VPN, також під час перепідключення</string>
+    <string name="forgot_password">Забули пароль?</string>
 </resources>

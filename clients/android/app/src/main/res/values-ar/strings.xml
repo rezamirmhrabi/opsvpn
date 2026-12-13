@@ -236,4 +236,9 @@
     <string name="device_unknown">جهاز غير معروف</string>
     <string name="no_other_devices">لا توجد أجهزة أخرى مسجّل دخولها.</string>
     <string name="err_device_removed">أُزيل هذا الجهاز من حسابك. يرجى تسجيل الدخول مجددًا.</string>
+    <string name="version_line_ios">OpsVPN لنظام iOS · الإصدار %1$s</string>
+    <string name="proto_ikev2_ios_tag">مدمج في iOS</string>
+    <string name="proto_ikev2_ios_desc">مدمج في iOS. يعيد الاتصال بسرعة عند تبديل الشبكة.</string>
+    <string name="kill_switch_ios_desc">حظر حركة الإنترنت خارج VPN، حتى أثناء إعادة الاتصال</string>
+    <string name="forgot_password">نسيت كلمة المرور؟</string>
 </resources>

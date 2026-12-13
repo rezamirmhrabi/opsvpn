@@ -233,5 +233,10 @@
  "last_active": "آخر نشاط %1$s",
  "device_unknown": "جهاز غير معروف",
  "no_other_devices": "لا توجد أجهزة أخرى مسجّل دخولها.",
- "err_device_removed": "أُزيل هذا الجهاز من حسابك. يرجى تسجيل الدخول مجددًا."
+ "err_device_removed": "أُزيل هذا الجهاز من حسابك. يرجى تسجيل الدخول مجددًا.",
+ "version_line_ios": "OpsVPN لنظام iOS · الإصدار %1$s",
+ "proto_ikev2_ios_tag": "مدمج في iOS",
+ "proto_ikev2_ios_desc": "مدمج في iOS. يعيد الاتصال بسرعة عند تبديل الشبكة.",
+ "kill_switch_ios_desc": "حظر حركة الإنترنت خارج VPN، حتى أثناء إعادة الاتصال",
+ "forgot_password": "نسيت كلمة المرور؟"
 }

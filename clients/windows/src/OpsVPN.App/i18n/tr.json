@@ -221,5 +221,10 @@
  "last_active": "Son etkinlik %1$s",
  "device_unknown": "Bilinmeyen cihaz",
  "no_other_devices": "Başka cihazda oturum açık değil.",
- "err_device_removed": "Bu cihaz hesabınızdan kaldırıldı. Lütfen tekrar giriş yapın."
+ "err_device_removed": "Bu cihaz hesabınızdan kaldırıldı. Lütfen tekrar giriş yapın.",
+ "version_line_ios": "iOS için OpsVPN · sürüm %1$s",
+ "proto_ikev2_ios_tag": "iOS’a yerleşik",
+ "proto_ikev2_ios_desc": "iOS’a yerleşik. Ağ değiştirdiğinizde hızla yeniden bağlanır.",
+ "kill_switch_ios_desc": "VPN dışındaki trafiği, yeniden bağlanırken de engelle",
+ "forgot_password": "Şifreni mi unuttun?"
 }

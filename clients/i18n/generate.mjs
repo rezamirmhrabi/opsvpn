@@ -5,6 +5,7 @@
 //     android/app/src/main/res/values*/strings.xml
 //     browser-extension/src/i18n/<lang>.json  and  browser-extension/src/_locales/*/messages.json
 //     windows/src/OpsVPN.App/i18n/<lang>.json
+//     ios/OpsVPN/Resources/i18n/<lang>.json
 //
 // Placeholders use the Android form (%1$s, %2$d) in every language; each client
 // formats them itself. The script refuses to write anything if a language is
@@ -65,11 +66,12 @@ for (const l of LANGS) {
   write(path.join(clients, 'android/app/src/main/res', ANDROID_DIRS[l] || `values-${l}`, 'strings.xml'), out.join('\n'));
 }
 
-// ------------------------------------------------- browser extension + Windows
+// ------------------------------------------- browser extension, Windows and iOS
 for (const l of LANGS) {
   const json = JSON.stringify(strings[l], null, 1) + '\n';
   write(path.join(clients, 'browser-extension/src/i18n', `${l}.json`), json);
   write(path.join(clients, 'windows/src/OpsVPN.App/i18n', `${l}.json`), json);
+  write(path.join(clients, 'ios/OpsVPN/Resources/i18n', `${l}.json`), json);
 }
 
 // Store listing name/description (Chrome Web Store / AMO pick these by locale).

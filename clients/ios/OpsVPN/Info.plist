@@ -17,12 +17,52 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string><string>fa</string><string>fr</string><string>de</string><string>es</string>
+		<string>pt</string><string>ru</string><string>tr</string><string>it</string><string>id</string>
+		<string>hi</string><string>zh-Hans</string><string>ko</string><string>ar</string><string>ja</string>
+		<string>uk</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.opsvpn.client.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>opsvpn</string>
+			</array>
+		</dict>
+	</array>
+	<key>AppIdentifierPrefix</key>
+	<string>$(AppIdentifierPrefix)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>AccentColor</string>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
 	<key>OPSVPN_API_BASE_URL</key>
-	<string>https://opsvpn.tech:9444/api/v1</string>
+	<string>https://opsvpn.tech:9444/api/v1/</string>
+	<key>OPSVPN_PANEL_API_URL</key>
+	<string>https://opsvpn.live/api/app/v1/</string>
+	<key>OPSVPN_WEBSITE_URL</key>
+	<string>https://opsvpn.live</string>
 </dict>
 </plist>

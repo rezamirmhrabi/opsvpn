@@ -221,5 +221,10 @@
  "last_active": "Zuletzt aktiv %1$s",
  "device_unknown": "Unbekanntes Gerät",
  "no_other_devices": "Keine anderen Geräte angemeldet.",
- "err_device_removed": "Dieses Gerät wurde aus Ihrem Konto entfernt. Bitte melden Sie sich erneut an."
+ "err_device_removed": "Dieses Gerät wurde aus Ihrem Konto entfernt. Bitte melden Sie sich erneut an.",
+ "version_line_ios": "OpsVPN für iOS · Version %1$s",
+ "proto_ikev2_ios_tag": "In iOS integriert",
+ "proto_ikev2_ios_desc": "In iOS integriert. Verbindet sich beim Netzwechsel schnell neu.",
+ "kill_switch_ios_desc": "Internetverkehr außerhalb des VPN blockieren, auch beim Neuverbinden",
+ "forgot_password": "Passwort vergessen?"
 }

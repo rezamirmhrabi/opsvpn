@@ -218,5 +218,10 @@
  "last_active": "Terakhir aktif %1$s",
  "device_unknown": "Perangkat tidak dikenal",
  "no_other_devices": "Tidak ada perangkat lain yang masuk.",
- "err_device_removed": "Perangkat ini dihapus dari akun Anda. Silakan masuk lagi."
+ "err_device_removed": "Perangkat ini dihapus dari akun Anda. Silakan masuk lagi.",
+ "version_line_ios": "OpsVPN untuk iOS · versi %1$s",
+ "proto_ikev2_ios_tag": "Bawaan iOS",
+ "proto_ikev2_ios_desc": "Bawaan iOS. Cepat tersambung ulang saat Anda berganti jaringan.",
+ "kill_switch_ios_desc": "Blokir lalu lintas di luar VPN, juga saat menyambung ulang",
+ "forgot_password": "Lupa kata sandi?"
 }

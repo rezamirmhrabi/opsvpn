@@ -218,5 +218,10 @@
  "last_active": "最終アクティブ %1$s",
  "device_unknown": "不明なデバイス",
  "no_other_devices": "他にサインインしているデバイスはありません。",
- "err_device_removed": "このデバイスはアカウントから削除されました。もう一度サインインしてください。"
+ "err_device_removed": "このデバイスはアカウントから削除されました。もう一度サインインしてください。",
+ "version_line_ios": "OpsVPN for iOS · バージョン %1$s",
+ "proto_ikev2_ios_tag": "iOS に内蔵",
+ "proto_ikev2_ios_desc": "iOS に内蔵。ネットワークを切り替えてもすぐに再接続します。",
+ "kill_switch_ios_desc": "VPN 外の通信をブロック（再接続中も）",
+ "forgot_password": "パスワードをお忘れですか？"
 }

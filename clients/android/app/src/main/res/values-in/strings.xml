@@ -221,4 +221,9 @@
     <string name="device_unknown">Perangkat tidak dikenal</string>
     <string name="no_other_devices">Tidak ada perangkat lain yang masuk.</string>
     <string name="err_device_removed">Perangkat ini dihapus dari akun Anda. Silakan masuk lagi.</string>
+    <string name="version_line_ios">OpsVPN untuk iOS · versi %1$s</string>
+    <string name="proto_ikev2_ios_tag">Bawaan iOS</string>
+    <string name="proto_ikev2_ios_desc">Bawaan iOS. Cepat tersambung ulang saat Anda berganti jaringan.</string>
+    <string name="kill_switch_ios_desc">Blokir lalu lintas di luar VPN, juga saat menyambung ulang</string>
+    <string name="forgot_password">Lupa kata sandi?</string>
 </resources>

@@ -221,5 +221,10 @@
  "last_active": "Última actividad %1$s",
  "device_unknown": "Dispositivo desconocido",
  "no_other_devices": "No hay otros dispositivos con la sesión abierta.",
- "err_device_removed": "Este dispositivo se quitó de tu cuenta. Inicia sesión de nuevo."
+ "err_device_removed": "Este dispositivo se quitó de tu cuenta. Inicia sesión de nuevo.",
+ "version_line_ios": "OpsVPN para iOS · versión %1$s",
+ "proto_ikev2_ios_tag": "Integrado en iOS",
+ "proto_ikev2_ios_desc": "Integrado en iOS. Se reconecta rápido al cambiar de red.",
+ "kill_switch_ios_desc": "Bloquear el tráfico fuera de la VPN, también mientras se reconecta",
+ "forgot_password": "¿Olvidaste la contraseña?"
 }

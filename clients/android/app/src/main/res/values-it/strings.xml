@@ -224,4 +224,9 @@
     <string name="device_unknown">Dispositivo sconosciuto</string>
     <string name="no_other_devices">Nessun altro dispositivo connesso.</string>
     <string name="err_device_removed">Questo dispositivo è stato rimosso dal tuo account. Accedi di nuovo.</string>
+    <string name="version_line_ios">OpsVPN per iOS · versione %1$s</string>
+    <string name="proto_ikev2_ios_tag">Integrato in iOS</string>
+    <string name="proto_ikev2_ios_desc">Integrato in iOS. Si riconnette rapidamente quando cambi rete.</string>
+    <string name="kill_switch_ios_desc">Blocca il traffico fuori dalla VPN, anche durante la riconnessione</string>
+    <string name="forgot_password">Password dimenticata?</string>
 </resources>

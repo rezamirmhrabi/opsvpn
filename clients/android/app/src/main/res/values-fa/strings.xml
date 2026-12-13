@@ -224,4 +224,9 @@
     <string name="device_unknown">دستگاه ناشناس</string>
     <string name="no_other_devices">دستگاه دیگری وارد حساب نشده است.</string>
     <string name="err_device_removed">این دستگاه از حساب شما حذف شد. لطفاً دوباره وارد شوید.</string>
+    <string name="version_line_ios">OpsVPN برای iOS · نسخهٔ %1$s</string>
+    <string name="proto_ikev2_ios_tag">داخلی iOS</string>
+    <string name="proto_ikev2_ios_desc">داخلی iOS. هنگام تغییر شبکه سریع دوباره وصل می‌شود.</string>
+    <string name="kill_switch_ios_desc">ترافیک اینترنت خارج از VPN، حتی هنگام اتصال دوباره، مسدود شود</string>
+    <string name="forgot_password">رمز را فراموش کرده‌اید؟</string>
 </resources>

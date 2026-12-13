@@ -221,4 +221,9 @@
     <string name="device_unknown">未知设备</string>
     <string name="no_other_devices">没有其他已登录的设备。</string>
     <string name="err_device_removed">此设备已从您的账户中移除，请重新登录。</string>
+    <string name="version_line_ios">OpsVPN iOS 版 · 版本 %1$s</string>
+    <string name="proto_ikev2_ios_tag">iOS 内置</string>
+    <string name="proto_ikev2_ios_desc">iOS 内置。切换网络时可快速重连。</string>
+    <string name="kill_switch_ios_desc">阻止 VPN 之外的网络流量，重连期间也一样</string>
+    <string name="forgot_password">忘记密码？</string>
 </resources>

@@ -221,4 +221,9 @@
     <string name="device_unknown">알 수 없는 기기</string>
     <string name="no_other_devices">로그인된 다른 기기가 없습니다.</string>
     <string name="err_device_removed">이 기기가 계정에서 삭제되었습니다. 다시 로그인하세요.</string>
+    <string name="version_line_ios">iOS용 OpsVPN · 버전 %1$s</string>
+    <string name="proto_ikev2_ios_tag">iOS 기본 제공</string>
+    <string name="proto_ikev2_ios_desc">iOS 기본 제공. 네트워크를 바꿀 때 빠르게 다시 연결됩니다.</string>
+    <string name="kill_switch_ios_desc">VPN 밖의 인터넷 트래픽을 차단합니다(재연결 중에도)</string>
+    <string name="forgot_password">비밀번호를 잊으셨나요?</string>
 </resources>

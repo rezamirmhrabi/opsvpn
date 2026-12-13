@@ -1,68 +1,70 @@
+# OpsVPN for iOS: generate the Xcode project with XcodeGen (brew install xcodegen), then
+#   cd clients/ios && xcodegen && open OpsVPN.xcodeproj
+# See README.md (signing team, Go for WireGuard, App Store steps).
 name: OpsVPN
 options:
   bundleIdPrefix: com.opsvpn
   deploymentTarget:
     iOS: "16.0"
+  developmentLanguage: en
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.10"
+    # Set your team once here, or pass it: xcodegen with DEVELOPMENT_TEAM in the environment.
+    DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
 packages:
   WireGuardKit:
     url: https://github.com/WireGuard/wireguard-apple
-    from: "1.0.16"
+    branch: master
 targets:
   OpsVPN:
     type: application
     platform: iOS
     sources:
       - path: OpsVPN
+      - path: Shared
+      # Round country flags (flag-icons, MIT), shared with the other clients.
+      - path: ../shared/flags
+        type: folder
+        buildPhase: resources
     entitlements:
       path: OpsVPN/OpsVPN.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client
         INFOPLIST_FILE: OpsVPN/Info.plist
-        SWIFT_VERSION: "5.10"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: WireGuardTunnelExtension
-      - target: OpenVPNTunnelExtension
-      - target: OpenConnectTunnelExtension
+        embed: true
 
   WireGuardTunnelExtension:
     type: app-extension
     platform: iOS
     sources:
       - path: Extensions/WireGuardTunnelExtension
+      - path: Shared
     entitlements:
       path: Extensions/WireGuardTunnelExtension/WireGuardTunnelExtension.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client.wireguard
         INFOPLIST_FILE: Extensions/WireGuardTunnelExtension/Info.plist
-        SWIFT_VERSION: "5.10"
     dependencies:
       - package: WireGuardKit
         product: WireGuardKit
-
-  OpenVPNTunnelExtension:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: Extensions/OpenVPNTunnelExtension
-    entitlements:
-      path: Extensions/OpenVPNTunnelExtension/OpenVPNTunnelExtension.entitlements
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client.openvpn
-        INFOPLIST_FILE: Extensions/OpenVPNTunnelExtension/Info.plist
-        SWIFT_VERSION: "5.10"
-
-  OpenConnectTunnelExtension:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: Extensions/OpenConnectTunnelExtension
-    entitlements:
-      path: Extensions/OpenConnectTunnelExtension/OpenConnectTunnelExtension.entitlements
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.opsvpn.client.openconnect
-        INFOPLIST_FILE: Extensions/OpenConnectTunnelExtension/Info.plist
-        SWIFT_VERSION: "5.10"
+    # WireGuardKit needs its Go part (libwg-go.a) built first; this is the
+    # "External Build System" step from wireguard-apple's README, as a script.
+    preBuildScripts:
+      - name: Build wireguard-go bridge
+        basedOnDependencyAnalysis: false
+        script: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/local/go/bin:$PATH"
+          command -v go >/dev/null || { echo "error: Go is required for WireGuard (brew install go)"; exit 1; }
+          GO_DIR="${BUILD_DIR%Build/*}SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
+          [ -d "$GO_DIR" ] || { echo "error: wireguard-apple package not checked out yet: File > Packages > Resolve Package Versions"; exit 1; }
+          cd "$GO_DIR" && /usr/bin/make build
